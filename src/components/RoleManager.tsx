@@ -12,6 +12,14 @@ type Draft = Omit<AdminRole, "id"> & { id?: string; _k: string };
 const SWATCHES = ["#c0392b", "#d4a017", "#27ae60", "#2980b9", "#8e44ad", "#e67e22", "#16a085", "#7f8c8d", "#e84393", "#ffffff"];
 let tmp = 0;
 
+function PresetIcon({ d }: { d: string }) {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={d} />
+    </svg>
+  );
+}
+
 export function RoleManager({
   data,
   code,
@@ -35,6 +43,7 @@ export function RoleManager({
   const [editing, setEditing] = useState<string | null>(null);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -82,17 +91,25 @@ export function RoleManager({
     setBusy(false);
   };
 
+  const flash = (m: string) => {
+    setNote(m);
+    setTimeout(() => setNote(null), 2500);
+  };
   const savePreset = () => {
     try {
       localStorage.setItem(rolePresetKey, JSON.stringify(draft.map(({ _k, id, ...r }) => (void _k, void id, r))));
+      flash(t("presetSaved"));
     } catch {
-      /* ignore */
+      flash(t("presetFailed"));
     }
   };
   const loadPreset = () => {
     try {
       const raw = localStorage.getItem(rolePresetKey);
-      if (!raw) return;
+      if (!raw) {
+        flash(t("presetNone"));
+        return;
+      }
       const preset = JSON.parse(raw) as Omit<Draft, "_k" | "id">[];
       setSaved(false);
       setDraft((d) => {
@@ -105,8 +122,9 @@ export function RoleManager({
           .map((p) => ({ ...p, _k: `new${++tmp}`, key: `new${tmp}` }) as Draft);
         return [...base, ...extra].slice(0, MAX_ROLES);
       });
+      flash(t("presetLoaded"));
     } catch {
-      /* corrupted preset */
+      flash(t("presetNone"));
     }
   };
 
@@ -205,10 +223,11 @@ export function RoleManager({
 
         {!locked && (
           <div className="flex gap-2">
-            <button type="button" className="btn btn-ghost flex-1 text-sm" onClick={savePreset}>⭳ Preset</button>
-            <button type="button" className="btn btn-ghost flex-1 text-sm" onClick={loadPreset}>⭱ Preset</button>
+            <button type="button" className="btn btn-ghost flex-1 text-sm" onClick={savePreset}><PresetIcon d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2zM17 21v-8H7v8M7 3v5h8" /> {t("savePreset")}</button>
+            <button type="button" className="btn btn-ghost flex-1 text-sm" onClick={loadPreset}><PresetIcon d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /> {t("loadPreset")}</button>
           </div>
         )}
+        {note && <p role="status" className="text-center text-sm text-gold-soft">{note}</p>}
         {!complete && <p className="text-sm text-amber-300">{t("bothLanguages")}</p>}
         {error && <p role="alert" className="text-red-400">{error}</p>}
       </div>

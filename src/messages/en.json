@@ -4,7 +4,7 @@
     "createGame": "Create game", "joinGame": "Join game", "back": "Back", "cancel": "Cancel", "confirm": "Confirm",
     "copy": "Copy", "copied": "Copied", "share": "Share", "loading": "Loading...", "offline": "Connection lost. Retrying...",
     "home": "Home", "close": "Close", "delete": "Delete", "edit": "Edit", "save": "Save", "add": "Add", "kick": "Remove",
-    "alive": "Alive", "dead": "Eliminated", "language": "Language", "mafia": "Mafia", "citizens": "Citizens", "others": "Others",
+    "alive": "Alive", "dead": "Eliminated", "language": "Language", "theme": "Theme", "themeLight": "Switch to light theme", "themeDark": "Switch to dark theme", "github": "Source code on GitHub", "version": "Version", "mafia": "Mafia", "citizens": "Citizens", "others": "Others",
     "more": "More", "round": "Round", "players": "Players", "you": "You", "team": { "mafia": "Mafia", "citizens": "Citizens" }
   },
   "home": {
@@ -71,7 +71,7 @@
     "title": "Roles and deck", "deckVsPlayers": "Deck {deck} / Players {players}", "match": "Deck matches players", "mismatch": "Deck does not match players",
     "suggest": "Suggest deck", "addCustom": "Add custom role", "newRole": "New role", "nameEn": "Name (English)", "nameAr": "Name (Arabic)",
     "descEn": "Description (English)", "descAr": "Description (Arabic)", "team": "Team", "emoji": "Card art (emoji)", "color": "Card color",
-    "wakes": "Wakes at night", "order": "Night order", "countLabel": "Copies of {name}", "plus": "More", "minus": "Fewer", "save": "Save roles",
+    "wakes": "Wakes at night", "order": "Night order", "countLabel": "Copies of {name}", "plus": "More", "minus": "Fewer", "save": "Save roles", "savePreset": "Save preset", "loadPreset": "Load preset", "presetSaved": "Preset saved on this phone", "presetLoaded": "Preset loaded. Press Save roles to apply.", "presetNone": "No saved preset yet", "presetFailed": "Could not save the preset",
     "saved": "Roles saved", "locked": "Only names and descriptions can change during a round.", "bothLanguages": "Fill in both languages.",
     "confirmDelete": "Delete this role?", "protected": "The Citizen role is required."
   },
