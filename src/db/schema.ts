@@ -41,6 +41,54 @@ export const games = pgTable(
   (t) => [index("games_code_idx").on(t.code), index("games_activity_idx").on(t.lastActivityAt)],
 );
 
+/** Anonymous per-phone profile. No email, phone or IP. Deleted by the player or the owner at any time. */
+export const profiles = pgTable("profiles", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  avatar: text("avatar").notNull().default("🎭"),
+  recoveryHash: text("recovery_hash").notNull(),
+  createdAt: tz("created_at").notNull().defaultNow(),
+  lastSeenAt: tz("last_seen_at").notNull().defaultNow(),
+});
+
+/** One row per device holding the profile. A recovery code adds a new device. */
+export const profileTokens = pgTable(
+  "profile_tokens",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    profileId: uuid("profile_id").notNull().references(() => profiles.id, { onDelete: "cascade" }),
+    createdAt: tz("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("profile_tokens_profile_idx").on(t.profileId)],
+);
+
+/**
+ * Finished-round log per profile. Deliberately not tied to games/rounds so stats
+ * survive the 24h game cleanup. Holds no other players' names.
+ */
+export const profileLogs = pgTable(
+  "profile_logs",
+  {
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+    profileId: uuid("profile_id").notNull().references(() => profiles.id, { onDelete: "cascade" }),
+    gameKey: text("game_key").notNull(),
+    gameCode: varchar("game_code", { length: 4 }).notNull(),
+    roundNumber: integer("round_number").notNull(),
+    roleKey: text("role_key").notNull(),
+    roleNameEn: text("role_name_en").notNull(),
+    roleNameAr: text("role_name_ar").notNull(),
+    roleEmoji: text("role_emoji").notNull(),
+    team: teamEnum("team").notNull(),
+    won: boolean("won").notNull(),
+    survived: boolean("survived").notNull(),
+    playedAt: tz("played_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("profile_logs_round_uq").on(t.profileId, t.gameKey, t.roundNumber),
+    index("profile_logs_profile_idx").on(t.profileId, t.playedAt),
+  ],
+);
+
 export const players = pgTable(
   "players",
   {
@@ -48,6 +96,7 @@ export const players = pgTable(
     gameId: uuid("game_id").notNull().references(() => games.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     tokenHash: text("token_hash").notNull(),
+    profileId: uuid("profile_id").references(() => profiles.id, { onDelete: "set null" }),
     status: playerStatus("status").notNull().default("active"),
     alive: boolean("alive").notNull().default(true),
     locale: localeEnum("locale").notNull().default("en"),
