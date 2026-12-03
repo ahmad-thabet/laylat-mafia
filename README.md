@@ -42,7 +42,7 @@ Regenerate them with `node scripts/screenshots.mjs http://localhost:3100` while 
 ## Features
 
 - Storyteller creates a game, players join by QR code or 4-character code and see a secret role card.
-- Roles: Mafia, Citizen, Detective, Doctor, plus custom bilingual roles. Save and load a role preset on the device.
+- Roles: Mafia types (Mafia, Boss, Silent mafia), Detective, Doctor, Sniper, Suicide bomber, plus custom bilingual roles. Citizens are automatic: the Storyteller sets only special cards and everyone left is a Citizen. Save and load a role preset on the device.
 - Night script, alive/dead tracking, automatic win detection, new round without rejoining.
 - The Storyteller can end and delete a game from the lobby (for example one created by mistake).
 - Anonymous player profiles with stats, a recovery code, and an owner admin panel (see above).
@@ -82,7 +82,7 @@ Local development without a database: set `DATABASE_URL=pglite:memory` (or `pgli
 
 ## How the game works
 
-Roles: Mafia, Citizen, Detective, Doctor, plus custom bilingual roles. Citizens win when no Mafia are alive; Mafia win when alive Mafia >= alive non-Mafia (checked after every alive/dead or kick change). The Storyteller resolves night and day by hand, the app tracks state, reads the night script and detects the win. Marking a player alive again after a win undoes it and resumes the round.
+Roles: Mafia types (Mafia, Boss, Silent mafia), Detective, Doctor, Sniper, Suicide bomber, plus custom bilingual roles. Citizens are automatic. All mafia types count as Mafia. The Boss decides when the Mafia disagree. The Silent mafia silences one player per round (cleared at night). The Sniper has a configurable number of shots per game: a hit on Mafia keeps him in, any other hit eliminates him too. When the Storyteller marks a Suicide bomber eliminated, the app asks who he takes with him. Citizens win when no Mafia are alive; Mafia win when alive Mafia >= alive non-Mafia (checked after every alive/dead or kick change). The Storyteller resolves night and day by hand, the app tracks state, reads the night script and detects the win. Marking a player alive again after a win undoes it and resumes the round.
 
 Secrecy: `/api/games/[code]/me` returns only the caller's own role. Only `/admin` returns every role. A test checks this.
 
@@ -90,7 +90,9 @@ Secrecy: `/api/games/[code]/me` returns only the caller's own role. Only `/admin
 
 - **Rate limiting**: fixed-window per-IP counters in Postgres (`rate_limits` table), no Redis. Create 20/min, join 60/min (phones at one party share a Wi-Fi IP), admin mutations 240/min.
 - **Tests and local dev DB**: PGlite behind the same Drizzle schema. Production uses the Neon serverless `Pool` (supports transactions).
-- **Citizen role is required** (it pads short decks), so it cannot be deleted.
+- **Citizens are automatic**: the Citizen role cannot be deleted or counted, it fills every seat that has no special card.
+- **Sniper miss**: the target is eliminated and so is the Sniper (assumption, easy to change).
+- **Silent mafia** wakes in its own night step right after the Mafia step.
 - **Role changes**: structure (counts, add, delete, team, emoji) only between rounds. Names and descriptions stay editable during a round.
 - **Win ends the round** (`phase = ended`) but the game stays `playing` until New round, End round or End game.
 - **Kicked names stay reserved** in that game (the unique name index covers them).

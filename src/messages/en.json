@@ -88,7 +88,7 @@
     "starting": "Starting...",
     "hint": "7 or more players is recommended.",
     "warnFewPlayers": "Only {count} players. 7 or more is recommended. Start anyway?",
-    "warnDeck": "The deck has {deck} cards for {count} players. Missing cards are filled with Citizens and extra cards are dropped. Start anyway?",
+    "warnDeck": "The special cards ({deck}) are more than the players ({count}). Extra cards are dropped. Start anyway?",
     "needMore": "At least 3 players are needed.",
     "qrTitle": "Scan to join",
     "copyLink": "Copy link",
@@ -114,7 +114,9 @@
     "resultCitizens": "Citizens win",
     "resultMafia": "Mafia win",
     "resultNone": "No winner",
-    "resultLine": "Round over: {result}"
+    "resultLine": "Round over: {result}",
+    "silenced": "You are silenced this round. Do not speak.",
+    "shotsLeft": "Shots left: {count}"
   },
   "dash": {
     "round": "Round {n}",
@@ -147,12 +149,29 @@
     "markDead": "Mark eliminated",
     "markAlive": "Mark alive",
     "summary": "Copy game summary",
-    "summaryCopied": "Summary copied"
+    "summaryCopied": "Summary copied",
+    "special": "Special actions",
+    "sniperShoots": "Sniper shoots",
+    "silenceAction": "Silence a player",
+    "clearSilence": "Remove silence",
+    "pickSniper": "Which sniper?",
+    "pickTarget": "Target",
+    "pickSilenced": "Player to silence",
+    "shoot": "Shoot",
+    "apply": "Confirm",
+    "cancel": "Cancel",
+    "bomberTitle": "Bomber takes one player with him",
+    "nobody": "Nobody",
+    "silencedBadge": "Silenced",
+    "shotsLeft": "{count} shots left",
+    "hitMafia": "Hit a Mafia member. The Sniper stays.",
+    "missed": "Not Mafia. The Sniper is out too.",
+    "noSniper": "No sniper with shots left"
   },
   "script": {
     "everyoneClose": "Everyone, close your eyes.",
     "wake": "{role}, wake up and do your action.",
-    "mafiaWake": "Mafia, wake up and silently choose a victim.",
+    "mafiaWake": "Mafia (and the Boss), wake up and silently choose a victim. If you disagree, the Boss decides.",
     "detectiveWake": "Detective, wake up and check one player.",
     "doctorWake": "Doctor, wake up and protect one player.",
     "sleep": "{role}, close your eyes.",
@@ -163,13 +182,17 @@
     "dayAnnounce": "Announce who died in the night. Mark them eliminated.",
     "dayDiscuss": "Open the discussion. Let players accuse and defend.",
     "dayVote": "Call the vote. The player with the most votes is out. Mark them eliminated.",
-    "dayDone": "Switch to night when everyone is ready."
+    "dayDone": "Switch to night when everyone is ready.",
+    "silent_mafiaWake": "Silent mafia, wake up and silently choose a player to silence.",
+    "silent_mafiaSleep": "Silent mafia, close your eyes.",
+    "sniperWake": "Sniper, wake up. Shoot one player or pass.",
+    "sniperSleep": "Sniper, close your eyes."
   },
   "roles": {
     "title": "Roles and deck",
-    "deckVsPlayers": "Deck {deck} / Players {players}",
-    "match": "Deck matches players",
-    "mismatch": "Deck does not match players",
+    "deckVsPlayers": "Special cards {deck} / Players {players}",
+    "match": "Citizens fill the rest",
+    "mismatch": "Too many special cards",
     "suggest": "Suggest deck",
     "addCustom": "Add custom role",
     "newRole": "New role",
@@ -196,7 +219,13 @@
     "locked": "Only names and descriptions can change during a round.",
     "bothLanguages": "Fill in both languages.",
     "confirmDelete": "Delete this role?",
-    "protected": "The Citizen role is required."
+    "protected": "The Citizen role is required.",
+    "sectionMafia": "Mafia types",
+    "sectionSpecial": "Special cards",
+    "sectionCitizens": "Citizens",
+    "citizensAuto": "Citizens (automatic): {count}",
+    "sniperShots": "Sniper shots per game",
+    "sniperShotsLabel": "Sniper shots"
   },
   "end": {
     "title": "Game over",
@@ -223,7 +252,12 @@
     "BAD_RECOVERY_CODE": "Recovery code not found.",
     "BAD_PASSWORD": "Wrong password.",
     "ADMIN_DISABLED": "Admin panel is not configured.",
-    "NOT_FOUND": "Not found."
+    "NOT_FOUND": "Not found.",
+    "NOT_A_SNIPER": "That player is not the Sniper.",
+    "SNIPER_OUT": "The Sniper is already out.",
+    "ALREADY_OUT": "That player is already out.",
+    "NO_SHOTS_LEFT": "The Sniper has no shots left.",
+    "PLAYER_NOT_FOUND": "Player not found."
   },
   "profile": {
     "title": "My profile",
