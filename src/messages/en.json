@@ -58,7 +58,8 @@
     "howWinTitle": "How to win",
     "howWin": "Citizens win when no Mafia are left alive. Mafia win when there are as many Mafia as other players alive.",
     "howStoryTitle": "The Storyteller",
-    "howStory": "One person does not play. They create the game, see everyone's role, read the night script aloud, and mark players eliminated. The app tracks the state and announces the winner."
+    "howStory": "One person does not play. They create the game, see everyone's role, read the night script aloud, and mark players eliminated. The app tracks the state and announces the winner.",
+    "help": "📖 User guide"
   },
   "create": {
     "title": "Create a game",
@@ -332,5 +333,111 @@
     "confirmIssueCode": "Issue a new recovery code? The old code stops working.",
     "newCodeTitle": "New recovery code. Shown once, give it to the player.",
     "dismissCode": "I gave it to the player"
+  },
+  "help": {
+    "title": "User guide",
+    "link": "User guide",
+    "back": "Home",
+    "intro": "Everything you need to play Laylat Mafia from your phone, step by step. The numbers on the pictures match the points below them.",
+    "steps": [
+      {
+        "title": "1. Getting started",
+        "text": "From the home page you create a game or join an existing one.",
+        "points": [
+          "Create a game: you become the Storyteller and do not play.",
+          "Enter the 4-character game code, then press Join.",
+          "My profile and stats: your results across games.",
+          "The language button switches Arabic and English, the moon button switches light and dark."
+        ]
+      },
+      {
+        "title": "2. The Storyteller creates the game",
+        "text": "Type your name and press Create game. A lobby opens with the game code and a QR code.",
+        "points": [
+          "The 4-character game code.",
+          "Players scan the QR code or type the code on the home page.",
+          "Player names appear as they join. Remove anyone with the ⋯ button.",
+          "Roles and deck: choose the special cards before starting."
+        ]
+      },
+      {
+        "title": "3. A player joins",
+        "text": "Open the link or type the code, then type your name and press Join.",
+        "points": [
+          "Names must be unique in the game.",
+          "Keep Save my results on if you want stats in your profile.",
+          "After joining, wait for the Storyteller to start the round."
+        ]
+      },
+      {
+        "title": "4. Roles and deck",
+        "text": "The Storyteller picks special cards only. Everyone left is a Citizen automatically.",
+        "points": [
+          "Suggest deck fills Mafia, Detective and Doctor for the number of players.",
+          "Use + and − for each card: Mafia, Boss, Silent mafia, Detective, Doctor, Sniper, Suicide bomber.",
+          "Citizens are automatic: the count is shown and cannot be changed.",
+          "With a Sniper you can set how many shots he has per game.",
+          "Press Save roles, close, then start the round."
+        ]
+      },
+      {
+        "title": "5. The Storyteller dashboard",
+        "text": "After the start the Storyteller sees everyone's role and runs the round.",
+        "points": [
+          "The script: read it aloud step by step and press Next step.",
+          "Switch to day or night.",
+          "Special actions: the Sniper shoots, the Silent mafia silences a player.",
+          "Switch a player to Eliminated when they are out. When the Suicide bomber goes, the app asks who he takes with him.",
+          "When the round ends the app announces the winner. New round redeals roles without rejoining."
+        ]
+      },
+      {
+        "title": "6. The player card",
+        "text": "Each player sees their secret card on their own phone only.",
+        "points": [
+          "Tap the card to reveal your role. It hides again after a few seconds.",
+          "An Alive or Eliminated badge shows at the top.",
+          "If you are silenced, a message shows for that round.",
+          "Keep screen on stops the phone from sleeping during play."
+        ]
+      },
+      {
+        "title": "7. My profile and stats",
+        "text": "The profile is anonymous: a name, an avatar and results on this phone. No email, no phone number.",
+        "points": [
+          "Change your name and avatar any time.",
+          "Rounds, wins, win rate and history.",
+          "The recovery code is shown once when the profile is created. Save it.",
+          "Delete my profile and data wipes everything."
+        ]
+      },
+      {
+        "title": "8. Recovery code",
+        "text": "There is no password. A recovery code is shown once when the profile is created.",
+        "points": [
+          "The code has 12 characters. Keep it somewhere safe.",
+          "Copy the code and paste it into your notes.",
+          "Press I saved it once you have saved it."
+        ]
+      },
+      {
+        "title": "9. Change the recovery code",
+        "text": "There is no password to change. Instead you can issue a new recovery code any time.",
+        "points": [
+          "Press Create new code on My profile.",
+          "The new code is shown once and the old one stops working at once. Save it.",
+          "Forgot the code and no longer signed in? Ask the app owner to issue a new one for you."
+        ]
+      },
+      {
+        "title": "10. Restore a profile on a new phone",
+        "text": "The recovery code is your key to get your profile and stats back on a new phone or after clearing browser data.",
+        "points": [
+          "Open My profile on the new phone.",
+          "Type the recovery code.",
+          "Press Restore and your results come back."
+        ]
+      }
+    ]
   }
 }

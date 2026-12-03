@@ -99,6 +99,9 @@ export function HomeClient() {
         <Link href="/profile" className="btn btn-ghost w-full">
           👤 {tp("link")}
         </Link>
+        <Link href="/help" className="btn btn-ghost w-full">
+          {t("help")}
+        </Link>
       </div>
 
       <details className="panel" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
