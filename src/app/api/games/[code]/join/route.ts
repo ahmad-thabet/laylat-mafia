@@ -4,7 +4,7 @@ import { readJson, route } from "@/lib/errors";
 import { joinGame, localeSchema, nameSchema } from "@/lib/service";
 
 type Ctx = { params: Promise<{ code: string }> };
-const body = z.object({ name: nameSchema, locale: localeSchema });
+const body = z.object({ name: nameSchema, locale: localeSchema, profileToken: z.string().max(100).optional() });
 
 export const POST = route(async (req: Request, { params }: Ctx) => {
   const { code } = await params;

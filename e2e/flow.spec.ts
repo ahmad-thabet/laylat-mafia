@@ -91,3 +91,57 @@ test("Storyteller ends a game from the lobby and players see it ended", async ({
   await expect(page.getByRole("heading", { name: "Game over" })).toBeVisible();
   await expect(player.getByRole("heading", { name: "Game over" })).toBeVisible({ timeout: 10_000 });
 });
+
+test("profile is created on join, logs a won round, shows stats, restores by code, and the owner sees it in the admin panel", async ({ browser, page }) => {
+  await page.goto("/en/create");
+  await page.getByLabel("Your name (Storyteller)").fill("Host");
+  await page.getByRole("button", { name: "Create game" }).click();
+  await expect(page).toHaveURL(/\/en\/g\/[A-Z2-9]{4}$/);
+  const url = page.url();
+  const players = [];
+  for (const n of ["Ann", "Ben", "Cy"]) players.push(await newPlayer(browser, url, n));
+  await expect(page.getByRole("list").first()).toContainText("Cy", { timeout: 10_000 });
+  await page.getByRole("button", { name: "Roles and deck" }).click();
+  await page.getByRole("button", { name: "Suggest deck" }).click();
+  await page.getByRole("button", { name: "Save roles" }).click();
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Start round" }).click();
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await expect(page.getByText("Round 1")).toBeVisible();
+  await page.locator("li", { hasText: "🔪" }).getByRole("switch").click();
+  await expect(page.getByText("Citizens win")).toBeVisible();
+
+  // Ann opens her profile: one-time recovery code, one round logged
+  const ann = players[0];
+  await ann.goto("/en/profile");
+  await expect(ann.getByRole("heading", { name: "My profile" })).toBeVisible();
+  const code = (await ann.locator("p.font-mono").innerText()).trim();
+  expect(code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  await ann.getByRole("button", { name: "I saved it" }).click();
+  await expect(ann.getByText("Win rate")).toBeVisible();
+  await expect(ann.getByText("History")).toBeVisible();
+  await expect(ann.getByText(/Round 1, game/)).toBeVisible();
+  await ann.reload();
+  await expect(ann.locator("p.font-mono")).toHaveCount(0);
+
+  // A new phone restores the profile with the code
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 760 } });
+  const phone = await ctx.newPage();
+  await phone.goto("/en/profile");
+  await phone.getByPlaceholder("XXXX-XXXX-XXXX").fill(code);
+  await phone.getByRole("button", { name: "Restore", exact: true }).click();
+  await expect(phone.getByText(/Round 1, game/)).toBeVisible();
+  await ctx.close();
+
+  // Owner admin panel
+  await page.goto("/en/admin");
+  await page.getByLabel("Admin password").fill("wrong");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await page.getByLabel("Admin password").fill("e2e-admin-pw");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Players" })).toBeVisible();
+  await expect(page.getByText("Ann", { exact: false }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Open" }).first().click();
+  await expect(page.getByText("Logged rounds")).toBeVisible();
+});

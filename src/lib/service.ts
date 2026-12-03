@@ -18,6 +18,7 @@ import {
 } from "./game-logic";
 import { bearer, generateToken, hashToken, verifyToken } from "./tokens";
 import { rateLimit } from "./rate-limit";
+import { clearRoundLog, logRound, profileIdForJoin } from "./profiles";
 
 const { games, players, roles, rounds, assignments } = schema;
 
@@ -140,7 +141,7 @@ export const nameSchema = z
   .transform((s) => s.trim().replace(/\s+/g, " "))
   .pipe(z.string().min(1).max(24));
 
-export async function joinGame(req: Request, rawCode: string, input: { name: string; locale: "en" | "ar" }) {
+export async function joinGame(req: Request, rawCode: string, input: { name: string; locale: "en" | "ar"; profileToken?: string }) {
   await rateLimit(req, "join", 60);
   const db = await getDb();
   const token = generateToken();
@@ -157,7 +158,7 @@ export async function joinGame(req: Request, rawCode: string, input: { name: str
     }
     const [p] = await tx
       .insert(players)
-      .values({ gameId: g.id, name: input.name, tokenHash: hashToken(token), locale: input.locale })
+      .values({ gameId: g.id, name: input.name, tokenHash: hashToken(token), locale: input.locale, profileId: await profileIdForJoin(tx, input.profileToken) })
       .returning();
     await bump(tx, g.id);
     return p.id;
@@ -333,10 +334,12 @@ async function recheckWin(tx: Tx, game: Game) {
   if (winner) {
     await tx.update(rounds).set({ endedAt: new Date(), winner }).where(eq(rounds.id, rd.id));
     await tx.update(games).set({ winner, phase: "ended" }).where(eq(games.id, game.id));
+    await logRound(tx, game, rd.id, rd.number, winner);
   } else if (game.phase === "ended") {
     // A correction undid the win: resume the round.
     await tx.update(rounds).set({ endedAt: null, winner: null }).where(eq(rounds.id, rd.id));
     await tx.update(games).set({ winner: null, phase: "day" }).where(eq(games.id, game.id));
+    await clearRoundLog(tx, game.id, rd.number);
   }
 }
 
@@ -346,6 +349,7 @@ async function dealRound(tx: Tx, game: Game, roundNumber: number) {
   const citizen = roleRows.find((r) => r.key === "citizen");
   if (!citizen) throw new ApiError(400, "NO_CITIZEN_ROLE", "The Citizen role is required");
   await tx.delete(rounds).where(and(eq(rounds.gameId, game.id), eq(rounds.number, roundNumber)));
+  await clearRoundLog(tx, game.id, roundNumber);
   const [rd] = await tx.insert(rounds).values({ gameId: game.id, number: roundNumber }).returning();
   const dealt = deal(
     active.map((p) => p.id),
@@ -380,6 +384,7 @@ async function endRound(tx: Tx, game: Game, winner: Winner = "none") {
       .update(rounds)
       .set({ endedAt: rd.endedAt ?? new Date(), winner: rd.winner ?? winner })
       .where(eq(rounds.id, rd.id));
+    await logRound(tx, game, rd.id, rd.number, rd.winner ?? winner);
   }
   await tx.update(games).set({ status: "lobby", phase: "lobby", winner: null }).where(eq(games.id, game.id));
   await tx.update(players).set({ alive: true }).where(eq(players.gameId, game.id));

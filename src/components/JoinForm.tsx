@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { apiFetch, playerKey, writeToken } from "@/lib/client";
+import { Link } from "@/i18n/navigation";
+import { apiFetch, playerKey, profileKey, profileOptOutKey, readToken, recoveryPendingKey, writeToken, clearToken } from "@/lib/client";
 import { useErrorText } from "@/lib/use-error";
 import { CodeBig } from "./QRPanel";
 
@@ -16,6 +17,22 @@ export function JoinForm({ code, onJoined }: { code: string; onJoined: () => voi
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const tp = useTranslations("profile");
+  const [save, setSave] = useState(true);
+  const [profile, setProfile] = useState<{ name: string; avatar: string } | null>(null);
+
+  useEffect(() => {
+    setSave(readToken(profileOptOutKey) !== "1");
+    const tk = readToken(profileKey);
+    if (tk) {
+      apiFetch<{ profile: { name: string; avatar: string } }>("/api/profile", { token: tk })
+        .then((d) => {
+          setProfile(d.profile);
+          setName((n) => n || d.profile.name);
+        })
+        .catch(() => clearToken(profileKey));
+    }
+  }, []);
 
   useEffect(() => {
     apiFetch<Info>(`/api/games/${code}`)
@@ -29,7 +46,23 @@ export function JoinForm({ code, onJoined }: { code: string; onJoined: () => voi
     setBusy(true);
     setError(null);
     try {
-      const r = await apiFetch<{ playerToken: string }>(`/api/games/${code}/join`, { method: "POST", body: { name, locale } });
+      if (save) clearToken(profileOptOutKey);
+      else writeToken(profileOptOutKey, "1");
+      let profileToken = save ? readToken(profileKey) : null;
+      if (save && !profileToken) {
+        try {
+          const pr = await apiFetch<{ profileToken: string; recoveryCode: string }>("/api/profile", { method: "POST", body: { name } });
+          writeToken(profileKey, pr.profileToken);
+          writeToken(recoveryPendingKey, pr.recoveryCode);
+          profileToken = pr.profileToken;
+        } catch {
+          /* joining must not depend on the profile */
+        }
+      }
+      const r = await apiFetch<{ playerToken: string }>(`/api/games/${code}/join`, {
+        method: "POST",
+        body: { name, locale, ...(profileToken ? { profileToken } : {}) },
+      });
       writeToken(playerKey(code), r.playerToken);
       onJoined();
     } catch (err) {
@@ -57,6 +90,17 @@ export function JoinForm({ code, onJoined }: { code: string; onJoined: () => voi
             <span className="mb-1 block text-sm text-muted">{t("nameLabel")}</span>
             <input className="field" dir="auto" maxLength={24} required autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("namePlaceholder")} />
           </label>
+          <label className="flex min-h-12 items-center gap-3 text-sm">
+            <input type="checkbox" className="h-5 w-5" checked={save} onChange={(e) => setSave(e.target.checked)} />
+            <span>{tp("joinSave")}</span>
+          </label>
+          <p className="text-xs text-muted">
+            {profile ? `${profile.avatar} ${tp("joinAs", { name: profile.name })}. ` : ""}
+            {tp("joinNote")}{" "}
+            <Link href="/profile" className="underline">
+              {tp("link")}
+            </Link>
+          </p>
           <button type="submit" className="btn btn-gold w-full" disabled={busy || !name.trim()}>
             {busy ? t("joining") : t("submit")}
           </button>
