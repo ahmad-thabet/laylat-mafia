@@ -1,10 +1,38 @@
 # laylat-mafia (ليلة المافيا)
 
-A mobile-first web app for running the party game **Mafia** in person. One person is the **Storyteller** (admin, not a player). Everyone else joins from their phone by QR code or a 4-character code and gets a secret role shown as a playing card. English (LTR) and Arabic (RTL), chosen per device.
+[English](README.md) | [العربية](README.ar.md)
+
+[![CI](https://github.com/ahmad-thabet/laylat-mafia/actions/workflows/ci.yml/badge.svg)](https://github.com/ahmad-thabet/laylat-mafia/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/ahmad-thabet/laylat-mafia?label=release)](https://github.com/ahmad-thabet/laylat-mafia/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/ahmad-thabet/laylat-mafia)](LICENSE)
+
+A mobile-first web app for running the party game **Mafia** in person. One person is the **Storyteller** (admin, not a player). Everyone else joins from their phone by QR code or a 4-character code and gets a secret role shown as a playing card. Arabic (RTL, the default) and English (LTR). The root path opens Arabic whatever the browser language; the language toggle switches and the choice is remembered per device. Light and dark theme, following the phone by default.
 
 - Next.js 15 (App Router, TypeScript strict), Tailwind CSS v4 with logical properties
 - `next-intl` (`/en`, `/ar`), Drizzle ORM + Postgres (Neon), SWR polling, `zod`, `qrcode`
 - No accounts, no WebSockets: tokens in `localStorage`, polling every 2.5 s with a version counter (unchanged polls return `304`)
+
+## Screenshots
+
+Mobile first, shown at 375px. Light and dark themes, English and Arabic.
+
+| Home (Arabic, dark) | Lobby with QR (Arabic) | Storyteller script (Arabic) | Role card (Arabic) |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/home-ar-dark.png" width="180" alt="Home, Arabic, dark"> | <img src="docs/screenshots/lobby-ar-dark.png" width="180" alt="Lobby with QR code, Arabic"> | <img src="docs/screenshots/storyteller-ar-dark.png" width="180" alt="Storyteller script, Arabic"> | <img src="docs/screenshots/card-ar-dark.png" width="180" alt="Role card, Arabic"> |
+
+| Home (English, light) | Roles and deck | Storyteller (light) | Role card (English) |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/home-en-light.png" width="180" alt="Home, English, light"> | <img src="docs/screenshots/roles-en-dark.png" width="180" alt="Roles and deck"> | <img src="docs/screenshots/storyteller-en-light.png" width="180" alt="Storyteller, light"> | <img src="docs/screenshots/card-en-dark.png" width="180" alt="Role card, English"> |
+
+Regenerate them with `node scripts/screenshots.mjs http://localhost:3100` while the app runs (see the script header).
+
+## Features
+
+- Storyteller creates a game, players join by QR code or 4-character code and see a secret role card.
+- Roles: Mafia, Citizen, Detective, Doctor, plus custom bilingual roles. Save and load a role preset on the device.
+- Night script, alive/dead tracking, automatic win detection, new round without rejoining.
+- The Storyteller can end and delete a game from the lobby (for example one created by mistake).
+- Arabic default, English, light and dark theme. Version and GitHub link in the footer.
 
 ## Setup
 
@@ -55,10 +83,12 @@ Secrecy: `/api/games/[code]/me` returns only the caller's own role. Only `/admin
 - App icons are a simple generated spade on navy. Replace `public/icon.svg`, `icon-192.png`, `icon-512.png` any time.
 - Emoji card art depends on the device's emoji font.
 
-## Tests
+## Tests and CI
 
-- `pnpm test`: code generation, deck suggestion, dealing and shuffle distribution, win check cases, token hashing, and API tests covering the full lifecycle, duplicate names, 304s, kicks, custom roles, the cron route and the `/me` secrecy rule.
-- `pnpm test:e2e`: Playwright at 375px. Create, three players join, deal, reveal, mark the Mafia dead, win on every screen, new round. Plus an Arabic RTL toggle check. Needs `npx playwright install chromium` once.
+[GitHub Actions](.github/workflows/ci.yml) runs when a release branch is merged into `main` (and on pull requests into `main`): typecheck, unit and API tests, then the build and the full game scenarios in a real browser. Actions are free for this public repository.
+
+- `pnpm test`: full game scenarios over the API (three rounds, both wins, kicks, restart, ending a game from the lobby), code generation, deck suggestion, dealing and shuffle distribution, win check cases, token hashing, and API tests covering the full lifecycle, duplicate names, 304s, kicks, custom roles, the cron route and the `/me` secrecy rule.
+- `pnpm test:e2e`: Playwright at 375px. Create, three players join, deal, reveal, mark the Mafia dead, win on every screen, new round. Plus checks that Arabic opens by default, the language choice is remembered, and a game can be ended from the lobby. Needs `npx playwright install chromium` once.
 
 ## License
 

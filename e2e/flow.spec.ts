@@ -64,3 +64,30 @@ test("Arabic page is RTL and the language toggle switches in place", async ({ pa
   await expect(page).toHaveURL(/\/en$/);
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
 });
+
+test("root opens Arabic whatever the browser language, and the choice is remembered", async ({ browser }) => {
+  const ctx = await browser.newContext({ locale: "en-US", viewport: { width: 375, height: 760 } });
+  const page = await ctx.newPage();
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/ar$/);
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await page.getByRole("button", { name: "اللغة" }).click();
+  await expect(page).toHaveURL(/\/en$/);
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/en$/);
+  await ctx.close();
+});
+
+test("Storyteller ends a game from the lobby and players see it ended", async ({ browser, page }) => {
+  await page.goto("/en/create");
+  await page.getByLabel("Your name (Storyteller)").fill("Host");
+  await page.getByRole("button", { name: "Create game" }).click();
+  await expect(page).toHaveURL(/\/en\/g\/[A-Z2-9]{4}$/);
+  const url = page.url();
+  const player = await newPlayer(browser, url, "Ann");
+  await page.getByRole("button", { name: "End game" }).click();
+  await expect(page.getByText("End and delete this game?")).toBeVisible();
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await expect(page.getByRole("heading", { name: "Game over" })).toBeVisible();
+  await expect(player.getByRole("heading", { name: "Game over" })).toBeVisible({ timeout: 10_000 });
+});
