@@ -12,6 +12,6 @@ export default defineConfig({
     url: `http://localhost:${PORT}/ar`,
     timeout: 180_000,
     reuseExistingServer: !process.env.CI,
-    env: { DATABASE_URL: "pglite:memory", CRON_SECRET: "e2e-secret" },
+    env: { DATABASE_URL: "pglite:memory", CRON_SECRET: "e2e-secret", ADMIN_PASSWORD: "e2e-admin-pw" },
   },
 });

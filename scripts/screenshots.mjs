@@ -66,5 +66,33 @@ const reveal = async (loc) => {
 };
 await reveal("en");
 await reveal("ar");
+// Finish a round so the profile and admin pages have data
+await host.goto(`${base}/en/g/${code}`);
+await host.evaluate(async (c) => {
+  const token = localStorage.getItem(`mafia:${c}:st`);
+  const h = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+  const st = await (await fetch(`/api/games/${c}/admin`, { headers: h })).json();
+  for (const p of st.players.filter((x) => x.role?.team === "mafia")) {
+    await fetch(`/api/games/${c}/admin/alive`, { method: "POST", headers: h, body: JSON.stringify({ playerId: p.id, alive: false }) });
+  }
+}, code);
+await host.waitForTimeout(1000);
+const me = players[1];
+await me.goto(`${base}/en/profile`);
+await me.waitForTimeout(1000);
+const ok = me.getByRole("button", { name: "I saved it" });
+if (await ok.count()) await me.screenshot({ path: `${out}/profile-recovery-en-dark.png` });
+if (await ok.count()) await ok.click();
+await me.waitForTimeout(500);
+for (const loc of ["en", "ar"]) await shot(me, "profile", loc);
+if (process.env.ADMIN_PASSWORD) {
+  const admin = await (await browser.newContext(ctxOpts)).newPage();
+  await admin.goto(`${base}/en/admin`);
+  await admin.getByLabel("Admin password").fill(process.env.ADMIN_PASSWORD);
+  await admin.getByRole("button", { name: "Sign in" }).click();
+  await admin.getByRole("heading", { name: "Players" }).waitFor();
+  await admin.waitForTimeout(800);
+  await admin.screenshot({ path: `${out}/admin-en-dark.png` });
+}
 await browser.close();
 console.log("done", code);

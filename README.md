@@ -26,12 +26,26 @@ Mobile first, shown at 375px. Light and dark themes, English and Arabic.
 
 Regenerate them with `node scripts/screenshots.mjs http://localhost:3100` while the app runs (see the script header).
 
+## Profiles, stats and admin panel
+
+- **Profile**: on first join a phone gets an anonymous profile (name, emoji avatar). Joining has a "Save my results to a profile" checkbox (on by default). Open **My profile** from the home page to see rounds, wins, win rate, results by role and team, and history, to change name and avatar, or to delete everything.
+- **Recovery code**: shown once when the profile is created (`XXXX-XXXX-XXXX`). Enter it on **My profile** on a new phone to restore. Making a new code invalidates the old one. Only a hash is stored.
+- **Logs and stats**: each finished round (won, not aborted) is logged per profile with game code, role, team, won and survived. Logs are kept separately from games, so they survive the 24-hour game cleanup. A correction that undoes a win removes the log.
+- **Admin panel** (`/ar/admin`, `/en/admin`): protected by the `ADMIN_PASSWORD` environment variable (set it in Vercel > Project > Settings > Environment Variables, then redeploy). Overview, players, games, logs per player, delete a player or a game. Sign-in sets a signed HttpOnly cookie for 12 hours and is rate limited. No password in chat or in the repo.
+- **Privacy**: no email, phone number or IP is stored. A profile holds a name, an avatar and the round logs above, and no other player's name. Profiles unused for 365 days are deleted by the daily cron, and a player can delete theirs any time.
+- After deploying this version run `pnpm db:migrate` once against the production database (adds `profiles`, `profile_tokens`, `profile_logs` and `players.profile_id`).
+
+| Profile | Recovery code | Profile (Arabic) | Admin panel |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/profile-en-dark.png" width="180" alt="Profile"> | <img src="docs/screenshots/profile-recovery-en-dark.png" width="180" alt="Recovery code"> | <img src="docs/screenshots/profile-ar-dark.png" width="180" alt="Profile, Arabic"> | <img src="docs/screenshots/admin-en-dark.png" width="180" alt="Admin panel"> |
+
 ## Features
 
 - Storyteller creates a game, players join by QR code or 4-character code and see a secret role card.
 - Roles: Mafia, Citizen, Detective, Doctor, plus custom bilingual roles. Save and load a role preset on the device.
 - Night script, alive/dead tracking, automatic win detection, new round without rejoining.
 - The Storyteller can end and delete a game from the lobby (for example one created by mistake).
+- Anonymous player profiles with stats, a recovery code, and an owner admin panel (see above).
 - Arabic default, English, light and dark theme. Version and GitHub link in the footer.
 
 ## Setup
@@ -52,6 +66,7 @@ Local development without a database: set `DATABASE_URL=pglite:memory` (or `pgli
 | `DATABASE_URL` | Neon pooled connection string |
 | `NEXT_PUBLIC_APP_URL` | Base URL for join links and QR codes. Falls back to `window.location.origin` |
 | `CRON_SECRET` | Protects `/api/cron/cleanup` (Vercel Cron sends it as a Bearer token) |
+| `ADMIN_PASSWORD` | Turns on the owner admin panel at `/en/admin` or `/ar/admin`. Unset means the panel is off |
 
 ### Scripts
 
