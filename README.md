@@ -104,6 +104,7 @@ Secrecy: `/api/games/[code]/me` returns only the caller's own role. Only `/admin
 
 [GitHub Actions](.github/workflows/ci.yml) runs when a release branch is merged into `main` (and on pull requests into `main`): typecheck, unit and API tests, then the build and the full game scenarios in a real browser. Actions are free for this public repository.
 
+- `pnpm test:sim`: multiplayer simulation. Eight players in separate browser sessions plus the Storyteller play a whole game (deal, night script, silence, sniper, bomber, win, new round). It runs in CI on every PR and push to main.
 - `pnpm test`: full game scenarios over the API (three rounds, both wins, kicks, restart, ending a game from the lobby), code generation, deck suggestion, dealing and shuffle distribution, win check cases, token hashing, and API tests covering the full lifecycle, duplicate names, 304s, kicks, custom roles, the cron route and the `/me` secrecy rule.
 - `pnpm test:e2e`: Playwright at 375px. Create, three players join, deal, reveal, mark the Mafia dead, win on every screen, new round. Plus checks that Arabic opens by default, the language choice is remembered, and a game can be ended from the lobby. Needs `npx playwright install chromium` once.
 

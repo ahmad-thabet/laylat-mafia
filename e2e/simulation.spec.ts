@@ -1,0 +1,115 @@
+import { expect, test, type Browser, type Page } from "@playwright/test";
+
+// Multi-player simulation: one Storyteller and eight players, each in their own
+// browser context (own localStorage, own phone-sized viewport). Plays a whole
+// game through the UI: lobby, roles, deal, night script, silence, sniper, bomber, win.
+
+const NAMES = ["Ann", "Ben", "Cy", "Dan", "Eve", "Fay", "Gus", "Hal"];
+
+async function join(browser: Browser, url: string, name: string): Promise<Page> {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 760 }, hasTouch: true });
+  const page = await ctx.newPage();
+  await page.goto(url);
+  await page.getByLabel("Your name").fill(name);
+  await page.getByRole("button", { name: "Join", exact: true }).click();
+  await expect(page.getByText("Waiting for the Storyteller to start...")).toBeVisible();
+  return page;
+}
+
+test("8 players on separate sessions play a full game: silence, sniper, bomber, win", async ({ browser, page }) => {
+  test.setTimeout(180_000);
+  await page.goto("/en/create");
+  await page.getByLabel("Your name (Storyteller)").fill("Host");
+  await page.getByRole("button", { name: "Create game" }).click();
+  await expect(page).toHaveURL(/\/en\/g\/[A-Z2-9]{4}$/);
+  const url = page.url();
+
+  const phones = new Map<string, Page>();
+  for (const n of NAMES) phones.set(n, await join(browser, url, n));
+  await expect(page.getByRole("list").first()).toContainText("Hal", { timeout: 15_000 });
+
+  // Roles: suggested deck plus Silent mafia, Sniper and Suicide bomber
+  await page.getByRole("button", { name: "Roles and deck" }).click();
+  await page.getByRole("button", { name: "Suggest deck" }).click();
+  for (const e of ["🤐", "🎯", "💣"]) await page.locator("li", { hasText: e }).getByRole("button", { name: "More" }).click();
+  await page.getByRole("button", { name: "Save roles" }).click();
+  await expect(page.getByRole("button", { name: "Roles saved" })).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Start round" }).click();
+  await expect(page.getByText("Round 1")).toBeVisible();
+
+  // Every player sees a card, and nobody sees another role
+  for (const n of NAMES) {
+    const p = phones.get(n)!;
+    const card = p.getByRole("button", { name: "Tap to reveal your role" });
+    await expect(card).toBeVisible({ timeout: 15_000 });
+    await card.click();
+    await expect(p.locator(".card-inner")).toHaveAttribute("data-revealed", "true");
+  }
+
+  // Map names to roles from the Storyteller dashboard
+  const rows = page.locator('section[aria-label="Players"] li');
+  await expect(rows).toHaveCount(8);
+  const roleOf = new Map<string, string>();
+  for (const n of NAMES) {
+    const t = await rows.filter({ hasText: n }).first().innerText();
+    const e = ["🔪", "🤐", "🎯", "💣", "🕵️", "🩺"].find((x) => t.includes(x)) ?? "citizen";
+    roleOf.set(n, e);
+  }
+  const by = (e: string) => NAMES.filter((n) => roleOf.get(n) === e);
+  expect(by("🔪")).toHaveLength(2);
+  expect(by("🤐")).toHaveLength(1);
+  expect(by("🎯")).toHaveLength(1);
+  expect(by("💣")).toHaveLength(1);
+  const [mafia1, mafia2] = by("🔪");
+  const silentM = by("🤐")[0];
+  const sniper = by("🎯")[0];
+  const bomber = by("💣")[0];
+  const citizen = by("citizen")[0] ?? NAMES.find((n) => !["🔪", "🤐", "🎯", "💣"].includes(roleOf.get(n)!))!;
+
+  // Night script walks through the new steps
+  await expect(page.getByText("Silent mafia, wake up")).toBeVisible();
+  await expect(page.getByText("Sniper, wake up")).toBeVisible();
+
+  // Silent mafia silences a citizen: that phone shows it, the others do not
+  await page.getByRole("button", { name: /Silence a player/ }).click();
+  const dlg = page.getByRole("dialog", { name: "Silence a player" });
+  await dlg.locator("select").selectOption({ label: citizen });
+  await dlg.getByRole("button", { name: "Confirm" }).click();
+  await expect(phones.get(citizen)!.getByText("You are silenced this round")).toBeVisible({ timeout: 15_000 });
+  await expect(phones.get(sniper)!.getByText("You are silenced this round")).toHaveCount(0);
+
+  // Day, then night again: the silence is cleared
+  await page.getByRole("button", { name: "Switch to day" }).click();
+  await page.getByRole("button", { name: "Switch to night" }).click();
+  await expect(phones.get(citizen)!.getByText("You are silenced this round")).toHaveCount(0, { timeout: 15_000 });
+
+  // Sniper hits a Mafia member: stays in the game, shots run out
+  await page.getByRole("button", { name: /Sniper shoots/ }).click();
+  const sd = page.getByRole("dialog", { name: "Sniper shoots" });
+  await sd.locator("select").nth(1).selectOption({ label: mafia1 });
+  await sd.getByRole("button", { name: "Shoot" }).click();
+  await expect(rows.filter({ hasText: mafia1 }).getByRole("switch")).toHaveAttribute("aria-checked", "false", { timeout: 15_000 });
+  await expect(rows.filter({ hasText: sniper }).getByRole("switch")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("button", { name: /Sniper shoots/ })).toBeDisabled();
+  await expect(phones.get(mafia1)!.getByText("You were eliminated")).toBeVisible({ timeout: 15_000 });
+
+  // Bomber is voted out and takes the Silent mafia with him
+  await rows.filter({ hasText: bomber }).getByRole("switch").click();
+  const bd = page.getByRole("dialog", { name: "Bomber takes one player with him" });
+  await bd.locator("select").selectOption({ label: silentM });
+  await bd.getByRole("button", { name: "Confirm" }).click();
+  await expect(rows.filter({ hasText: silentM }).getByRole("switch")).toHaveAttribute("aria-checked", "false", { timeout: 15_000 });
+  await expect(phones.get(silentM)!.getByText("You were eliminated")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Citizens win")).toHaveCount(0);
+
+  // Last Mafia voted out: everyone sees the Citizens win
+  await rows.filter({ hasText: mafia2 }).getByRole("switch").click();
+  await expect(page.getByText("Citizens win")).toBeVisible();
+  for (const n of NAMES) await expect(phones.get(n)!.getByText("Citizens win")).toBeVisible({ timeout: 15_000 });
+
+  // New round redeals everyone without rejoining
+  await page.getByRole("button", { name: "New round" }).first().click();
+  await expect(page.getByText("Round 2")).toBeVisible();
+  for (const n of NAMES) await expect(phones.get(n)!.getByText("Round 2")).toBeVisible({ timeout: 15_000 });
+});
