@@ -96,7 +96,7 @@ export function PlayerView({ code, token, onInvalid }: { code: string; token: st
         )}
         <p className="text-center text-muted">{tl("storyteller", { name: data.storytellerName })}</p>
         <PlayerList players={data.players} meCount />
-        <p className="text-center text-muted" role="status">{t("waitingRound")}</p>
+        <p className="text-center text-muted" role="status">{data.round === 0 ? tl("waiting") : t("waitingRound")}</p>
       </div>
     );
   }

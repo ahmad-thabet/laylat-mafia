@@ -91,7 +91,7 @@ export function HomeClient() {
             placeholder={t("codePlaceholder")}
             aria-label={t("codePlaceholder")}
           />
-          <button type="submit" className="btn btn-ghost" disabled={!isValidCode(normalizeCode(code))}>
+          <button type="submit" className="btn btn-ghost whitespace-nowrap" disabled={!isValidCode(normalizeCode(code))}>
             {tc("joinGame")}
           </button>
         </form>
