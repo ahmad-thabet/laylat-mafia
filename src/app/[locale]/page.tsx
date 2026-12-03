@@ -1,5 +1,5 @@
 import { setRequestLocale, getTranslations } from "next-intl/server";
-import { Shell } from "@/components/Header";
+import { GitHubLink, Shell, VersionFooter } from "@/components/Header";
 import { HomeClient } from "@/components/HomeClient";
 
 export default async function Home({ params }: { params: Promise<{ locale: string }> }) {
@@ -16,6 +16,10 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
         <p className="mt-2 text-muted">{t("tagline")}</p>
       </div>
       <HomeClient />
+      <div className="mt-8 flex items-center justify-center gap-3">
+        <GitHubLink />
+        <VersionFooter />
+      </div>
     </Shell>
   );
 }
