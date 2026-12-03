@@ -3,7 +3,7 @@ import { Link } from "@/i18n/navigation";
 import { Shell } from "@/components/Header";
 
 // Locales that have annotated screenshots in public/help/<locale>/.
-const HELP_IMAGES = ["ar"];
+const HELP_IMAGES = ["ar", "en"];
 
 type Step = { title: string; text: string; points: string[] };
 
