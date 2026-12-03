@@ -14,6 +14,7 @@ import { POST as newRoundPost } from "@/app/api/games/[code]/admin/new-round/rou
 import { POST as restartPost } from "@/app/api/games/[code]/admin/restart/route";
 import { POST as endRoundPost } from "@/app/api/games/[code]/admin/end-round/route";
 import { POST as endGamePost } from "@/app/api/games/[code]/admin/end-game/route";
+import { POST as ownerRecoveryPost } from "@/app/api/owner/profiles/[id]/recovery/route";
 import { getDb, schema } from "@/db";
 import { sql } from "drizzle-orm";
 
@@ -185,5 +186,24 @@ describe("profiles, logs and stats", () => {
     expect((await json(await api(ownerGames as Any, { cookie }))).games.length).toBeGreaterThan(0);
     expect((await api(ownerProfileDelete as Any, { method: "DELETE", cookie, ctx: { params: Promise.resolve({ id }) } })).status).toBe(200);
     expect((await api(ownerProfile as Any, { cookie, ctx: { params: Promise.resolve({ id }) } })).status).toBe(404);
+  });
+
+  it("admin issues a new one-time recovery code that replaces the old one", async () => {
+    const pr = await mkProfile("Forgot Code");
+    const id = pr.profile.id;
+    const ctx = { params: Promise.resolve({ id }) };
+    expect((await api(ownerRecoveryPost as Any, { method: "POST", ctx })).status).toBe(401);
+    const res = await api(ownerLogin as Any, { method: "POST", body: { password: "test-admin-pw" } });
+    const cookie = (res.headers.get("set-cookie") ?? "").split(";")[0];
+    const out = await api(ownerRecoveryPost as Any, { method: "POST", cookie, ctx });
+    expect(out.status).toBe(200);
+    const { recoveryCode } = await json(out);
+    expect(recoveryCode).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+    expect(recoveryCode).not.toBe(pr.recoveryCode);
+    expect((await api(restorePost as Any, { method: "POST", body: { code: pr.recoveryCode } })).status).toBe(404);
+    const back = await json(await api(restorePost as Any, { method: "POST", body: { code: recoveryCode } }));
+    expect(back.profile.id).toBe(id);
+    const missing = { params: Promise.resolve({ id: "00000000-0000-4000-8000-000000000000" }) };
+    expect((await api(ownerRecoveryPost as Any, { method: "POST", cookie, ctx: missing })).status).toBe(404);
   });
 });
