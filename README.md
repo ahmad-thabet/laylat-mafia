@@ -51,7 +51,7 @@ Regenerate them with `node scripts/screenshots.mjs http://localhost:3100` while 
 
 ## Help page
 
-`/ar/help` and `/en/help` (linked from the home page) explain every non-admin action in 10 steps. Arabic has annotated 375px screenshots in `public/help/ar/`; regenerate with `node scripts/help-screenshots.mjs http://localhost:3100 ar` against a running local app.
+`/ar/help` and `/en/help` (linked from the home page) explain every non-admin action in 10 steps. Arabic and English have annotated 375px screenshots in `public/help/ar/` and `public/help/en/`; regenerate with `node scripts/help-screenshots.mjs http://localhost:3100 ar|en` against a running local app.
 
 ## Setup
 

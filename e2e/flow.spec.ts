@@ -196,4 +196,9 @@ test("v0.8: help page opens from the home page (AR with annotated screenshots, E
   void imgs;
   await page.goto("/en/help");
   await expect(page.getByRole("heading", { name: "User guide", level: 1 })).toBeVisible();
+  const enImgs = page.locator('img[src^="/help/en/"]');
+  await expect(enImgs).toHaveCount(10);
+  const enFirst = enImgs.first();
+  await enFirst.scrollIntoViewIfNeeded();
+  await expect.poll(async () => enFirst.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(300);
 });
