@@ -49,6 +49,10 @@ Regenerate them with `node scripts/screenshots.mjs http://localhost:3100` while 
 - Anonymous player profiles with stats, a recovery code, and an owner admin panel (see above).
 - Arabic default, English, light and dark theme. Version and GitHub link in the footer.
 
+## Help page
+
+`/ar/help` and `/en/help` (linked from the home page) explain every non-admin action in 10 steps. Arabic has annotated 375px screenshots in `public/help/ar/`; regenerate with `node scripts/help-screenshots.mjs http://localhost:3100 ar` against a running local app.
+
 ## Setup
 
 ```bash

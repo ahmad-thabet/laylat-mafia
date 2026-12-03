@@ -182,3 +182,18 @@ test("v0.5: Arabic Roles dialog shows automatic citizens (RTL, 375px)", async ({
   await expect(page.getByText(/المواطنون \(تلقائي\)/).first()).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
 });
+
+test("v0.8: help page opens from the home page (AR with annotated screenshots, EN text)", async ({ page }) => {
+  await page.goto("/ar");
+  await page.getByRole("link", { name: /دليل الاستخدام/ }).click();
+  await expect(page).toHaveURL(/\/ar\/help$/);
+  await expect(page.getByRole("heading", { name: "دليل الاستخدام", level: 1 })).toBeVisible();
+  const imgs = page.locator("main img, img[alt]").filter({ hasNot: page.locator("svg") });
+  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(10);
+  const first = page.getByRole("img", { name: /البداية/ });
+  await first.scrollIntoViewIfNeeded();
+  await expect.poll(async () => first.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(300);
+  void imgs;
+  await page.goto("/en/help");
+  await expect(page.getByRole("heading", { name: "User guide", level: 1 })).toBeVisible();
+});
