@@ -13,6 +13,7 @@ interface Saved {
 export function HomeClient() {
   const t = useTranslations("home");
   const tc = useTranslations("common");
+  const tp = useTranslations("profile");
   const router = useRouter();
   const [code, setCode] = useState("");
   const [saved, setSaved] = useState<Saved[]>([]);
@@ -95,6 +96,9 @@ export function HomeClient() {
             {tc("joinGame")}
           </button>
         </form>
+        <Link href="/profile" className="btn btn-ghost w-full">
+          👤 {tp("link")}
+        </Link>
       </div>
 
       <details className="panel" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>

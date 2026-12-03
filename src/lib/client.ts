@@ -40,6 +40,9 @@ export async function apiFetch<T = unknown>(
 export const stKey = (code: string) => `mafia:${code}:st`;
 export const playerKey = (code: string) => `mafia:${code}:player`;
 export const rolePresetKey = "mafia:role-preset";
+export const profileKey = "mafia:profile";
+export const profileOptOutKey = "mafia:profile-optout";
+export const recoveryPendingKey = "mafia:recovery-pending";
 
 export function readToken(key: string): string | null {
   try {

@@ -9,7 +9,8 @@ import { bearer, generateToken, hashToken } from "./tokens";
 const { profiles, profileTokens, profileLogs, players, assignments, roles, games } = schema;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
-export const AVATARS = ["🎭", "🕵️", "🩺", "🔪", "🦊", "🐺", "🦉", "🐱", "🦁", "🐼", "🦄", "🐙", "🌙", "⭐", "🎩", "👻"];
+import { AVATARS } from "./avatars";
+export { AVATARS };
 export const PROFILE_RETENTION_DAYS = 365;
 
 export const profileNameSchema = z.string().trim().min(1).max(24);
