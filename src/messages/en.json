@@ -1,0 +1,86 @@
+{
+  "app": { "title": "Mafia Night", "tagline": "The classic party game, dealt from your phones." },
+  "common": {
+    "createGame": "Create game", "joinGame": "Join game", "back": "Back", "cancel": "Cancel", "confirm": "Confirm",
+    "copy": "Copy", "copied": "Copied", "share": "Share", "loading": "Loading...", "offline": "Connection lost. Retrying...",
+    "home": "Home", "close": "Close", "delete": "Delete", "edit": "Edit", "save": "Save", "add": "Add", "kick": "Remove",
+    "alive": "Alive", "dead": "Eliminated", "language": "Language", "mafia": "Mafia", "citizens": "Citizens", "others": "Others",
+    "more": "More", "round": "Round", "players": "Players", "you": "You", "team": { "mafia": "Mafia", "citizens": "Citizens" }
+  },
+  "home": {
+    "codePlaceholder": "Game code", "or": "or", "resumeTitle": "Resume your game", "resumeAsStoryteller": "Storyteller, code {code}",
+    "resumeAsPlayer": "Player, code {code}", "resume": "Resume",
+    "howTitle": "How to play",
+    "howGoalTitle": "The goal",
+    "howGoal": "The Mafia try to outnumber the Citizens in secret. The Citizens try to find and vote out every Mafia member.",
+    "howRolesTitle": "Roles",
+    "howRoles": "Mafia know each other and pick a victim at night. Detective checks one player each night. Doctor protects one player each night. Citizens have no power, only their discussion and vote.",
+    "howFlowTitle": "Night and day",
+    "howFlow": "Night: everyone closes their eyes and the Storyteller wakes each role in turn. Day: the Storyteller announces who died, everyone discusses, and the group votes out one suspect. Then night comes again.",
+    "howWinTitle": "How to win",
+    "howWin": "Citizens win when no Mafia are left alive. Mafia win when there are as many Mafia as other players alive.",
+    "howStoryTitle": "The Storyteller",
+    "howStory": "One person does not play. They create the game, see everyone's role, read the night script aloud, and mark players eliminated. The app tracks the state and announces the winner."
+  },
+  "create": { "title": "Create a game", "nameLabel": "Your name (Storyteller)", "namePlaceholder": "Storyteller name", "submit": "Create game", "creating": "Creating..." },
+  "join": {
+    "title": "Join game", "codeLabel": "Game code", "nameLabel": "Your name", "namePlaceholder": "Your name", "submit": "Join", "joining": "Joining...",
+    "checking": "Checking game...", "playersIn": "{count} players in the lobby", "hostedBy": "Hosted by {name}"
+  },
+  "lobby": {
+    "codeLabel": "Game code", "waiting": "Waiting for the Storyteller to start...", "storyteller": "Storyteller: {name}",
+    "playerCount": "{count} players", "emptyPlayers": "No players yet. Share the code or QR.", "startRound": "Start round",
+    "starting": "Starting...", "hint": "7 or more players is recommended.", "warnFewPlayers": "Only {count} players. 7 or more is recommended. Start anyway?",
+    "warnDeck": "The deck has {deck} cards for {count} players. Missing cards are filled with Citizens and extra cards are dropped. Start anyway?",
+    "needMore": "At least 3 players are needed.", "qrTitle": "Scan to join", "copyLink": "Copy link", "shareLink": "Share link",
+    "manageRoles": "Roles and deck", "kickConfirm": "Remove {name} from the game?", "joinedAnnounce": "{name} joined"
+  },
+  "card": {
+    "tapToReveal": "Tap to reveal your role", "tapToHide": "Tap to hide", "hidesIn": "Hides automatically after 10 seconds",
+    "eliminated": "You were eliminated", "keepAwake": "Keep screen on", "keepAwakeOn": "Screen stays on", "removedTitle": "You were removed",
+    "removedBody": "The Storyteller removed you from this game.", "waitingRound": "Waiting for the next round...", "yourRole": "Your role",
+    "cardBack": "Hidden card", "resultCitizens": "Citizens win", "resultMafia": "Mafia win", "resultNone": "No winner", "resultLine": "Round over: {result}"
+  },
+  "dash": {
+    "round": "Round {n}", "phase": { "night": "Night", "day": "Day", "lobby": "Lobby", "ended": "Round over" },
+    "aliveMafia": "Mafia alive", "aliveOthers": "Others alive", "script": "Script", "nextStep": "Next step", "scriptDone": "Script finished",
+    "toDay": "Switch to day", "toNight": "Switch to night", "players": "Players", "kickedCount": "{count} removed",
+    "endRound": "End round", "newRound": "New round", "restart": "Restart round", "endGame": "End game",
+    "confirmEndRound": "End this round and go back to the lobby?", "confirmNewRound": "Start a new round with fresh roles?",
+    "confirmRestart": "Redeal the roles for this round and make everyone alive?", "confirmEndGame": "End the whole game for everyone?",
+    "winCitizens": "Citizens win", "winMafia": "Mafia win", "winNone": "Nobody is left", "markDead": "Mark eliminated", "markAlive": "Mark alive",
+    "summary": "Copy game summary", "summaryCopied": "Summary copied"
+  },
+  "script": {
+    "everyoneClose": "Everyone, close your eyes.",
+    "wake": "{role}, wake up and do your action.",
+    "mafiaWake": "Mafia, wake up and silently choose a victim.",
+    "detectiveWake": "Detective, wake up and check one player.",
+    "doctorWake": "Doctor, wake up and protect one player.",
+    "sleep": "{role}, close your eyes.",
+    "mafiaSleep": "Mafia, close your eyes.",
+    "detectiveSleep": "Detective, close your eyes.",
+    "doctorSleep": "Doctor, close your eyes.",
+    "everyoneOpen": "Everyone, open your eyes. It is day.",
+    "dayAnnounce": "Announce who died in the night. Mark them eliminated.",
+    "dayDiscuss": "Open the discussion. Let players accuse and defend.",
+    "dayVote": "Call the vote. The player with the most votes is out. Mark them eliminated.",
+    "dayDone": "Switch to night when everyone is ready."
+  },
+  "roles": {
+    "title": "Roles and deck", "deckVsPlayers": "Deck {deck} / Players {players}", "match": "Deck matches players", "mismatch": "Deck does not match players",
+    "suggest": "Suggest deck", "addCustom": "Add custom role", "newRole": "New role", "nameEn": "Name (English)", "nameAr": "Name (Arabic)",
+    "descEn": "Description (English)", "descAr": "Description (Arabic)", "team": "Team", "emoji": "Card art (emoji)", "color": "Card color",
+    "wakes": "Wakes at night", "order": "Night order", "countLabel": "Copies of {name}", "plus": "More", "minus": "Fewer", "save": "Save roles",
+    "saved": "Roles saved", "locked": "Only names and descriptions can change during a round.", "bothLanguages": "Fill in both languages.",
+    "confirmDelete": "Delete this role?", "protected": "The Citizen role is required."
+  },
+  "end": { "title": "Game over", "lastWinner": "Last round: {result}", "backHome": "Back to home", "rounds": "Rounds played: {n}" },
+  "errors": {
+    "GAME_NOT_FOUND": "Game not found. Check the code.", "GAME_IN_PROGRESS": "That game already started.", "GAME_ENDED": "That game has ended.",
+    "NAME_TAKEN": "That name is already taken.", "GAME_FULL": "That game is full.", "TOO_FEW_PLAYERS": "At least 3 players are needed.",
+    "RATE_LIMITED": "Too many requests. Wait a moment.", "UNAUTHORIZED": "Your session is not valid for this game.",
+    "INVALID_INPUT": "Check the fields and try again.", "ROUND_RUNNING": "Not allowed while a round is running.", "NO_ACTIVE_ROUND": "No round is running.",
+    "NO_CITIZEN_ROLE": "The Citizen role is required.", "TOO_MANY_ROLES": "Too many roles.", "INTERNAL": "Something went wrong. Try again.", "NETWORK": "No connection. Try again."
+  }
+}
