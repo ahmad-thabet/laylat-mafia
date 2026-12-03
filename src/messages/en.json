@@ -33,7 +33,7 @@
     "starting": "Starting...", "hint": "7 or more players is recommended.", "warnFewPlayers": "Only {count} players. 7 or more is recommended. Start anyway?",
     "warnDeck": "The deck has {deck} cards for {count} players. Missing cards are filled with Citizens and extra cards are dropped. Start anyway?",
     "needMore": "At least 3 players are needed.", "qrTitle": "Scan to join", "copyLink": "Copy link", "shareLink": "Share link",
-    "manageRoles": "Roles and deck", "kickConfirm": "Remove {name} from the game?", "joinedAnnounce": "{name} joined"
+    "manageRoles": "Roles and deck", "endGame": "End game", "confirmEndGame": "End and delete this game? Everyone in it will see that the game ended.", "kickConfirm": "Remove {name} from the game?", "joinedAnnounce": "{name} joined"
   },
   "card": {
     "tapToReveal": "Tap to reveal your role", "tapToHide": "Tap to hide", "hidesIn": "Hides automatically after 10 seconds",

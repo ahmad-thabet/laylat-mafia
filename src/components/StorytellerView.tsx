@@ -165,6 +165,9 @@ function Lobby({
       <button type="button" className="btn btn-gold w-full text-lg" disabled={n < MIN_PLAYERS_HARD || starting} onClick={onStart}>
         {starting ? t("starting") : t("startRound")}
       </button>
+      <button type="button" className="btn btn-danger w-full" onClick={() => ask(t("confirmEndGame"), () => void act("end-game"))}>
+        {t("endGame")}
+      </button>
       {rolesOpen && <RoleManager data={data} code={code} token={token} onClose={() => setRolesOpen(false)} onSaved={refresh} />}
     </>
   );
