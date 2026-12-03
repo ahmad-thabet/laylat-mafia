@@ -1,0 +1,415 @@
+"use client";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
+import { apiFetch, ApiClientError, usePolled } from "@/lib/client";
+import { useErrorText, useResultLabel } from "@/lib/use-error";
+import { MIN_PLAYERS_HARD, MIN_PLAYERS_RECOMMENDED } from "@/lib/game-logic";
+import { roleName, type AdminPlayer, type AdminState, type RoleCard } from "@/lib/types";
+import { ConfirmDialog } from "./ConfirmDialog";
+import { CodeBig, QRPanel } from "./QRPanel";
+import { OfflineBanner, PlayerList } from "./common";
+import { RoleManager } from "./RoleManager";
+
+type Confirm = { message: string; danger?: boolean; run: () => void } | null;
+
+export function StorytellerView({ code, token, onInvalid }: { code: string; token: string; onInvalid: () => void }) {
+  const tc = useTranslations("common");
+  const errText = useErrorText();
+  const { data, error, mutate } = usePolled<AdminState>(`/api/games/${code}/admin`, token);
+  const [confirm, setConfirm] = useState<Confirm>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (error instanceof ApiClientError && (error.status === 401 || error.code === "GAME_NOT_FOUND")) onInvalid();
+  }, [error, onInvalid]);
+
+  const act = useCallback(
+    async (path: string, body?: unknown, method = "POST") => {
+      setActionError(null);
+      try {
+        await apiFetch(`/api/games/${code}/admin/${path}`, { method, token, body: body ?? {} });
+        await mutate();
+        return true;
+      } catch (e) {
+        setActionError(errText(e));
+        return false;
+      }
+    },
+    [code, token, mutate, errText],
+  );
+
+  if (!data) {
+    return (
+      <div className="space-y-3 py-6" aria-busy="true" aria-label={tc("loading")}>
+        <div className="skeleton h-24" />
+        <div className="skeleton h-48" />
+        {error && <OfflineBanner />}
+      </div>
+    );
+  }
+
+  const ask = (message: string, run: () => void, danger = true) => setConfirm({ message, run, danger });
+
+  return (
+    <div className="space-y-5 py-3">
+      {error && <OfflineBanner />}
+      {actionError && (
+        <p role="alert" className="rounded-xl bg-red-900/60 px-4 py-2 text-red-100">
+          {actionError}
+        </p>
+      )}
+      {data.game.status === "ended" ? (
+        <EndScreen data={data} />
+      ) : data.game.status === "lobby" ? (
+        <Lobby data={data} act={act} ask={ask} token={token} code={code} refresh={() => void mutate()} />
+      ) : (
+        <Dashboard data={data} act={act} ask={ask} />
+      )}
+      {confirm && (
+        <ConfirmDialog
+          message={confirm.message}
+          danger={confirm.danger}
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => {
+            const run = confirm.run;
+            setConfirm(null);
+            run();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+type Act = (path: string, body?: unknown, method?: string) => Promise<boolean>;
+type Ask = (message: string, run: () => void, danger?: boolean) => void;
+
+function Lobby({
+  data,
+  act,
+  ask,
+  token,
+  code,
+  refresh,
+}: {
+  data: AdminState;
+  act: Act;
+  ask: Ask;
+  token: string;
+  code: string;
+  refresh: () => void;
+}) {
+  const t = useTranslations("lobby");
+  const tc = useTranslations("common");
+  const tr = useTranslations("roles");
+  const result = useResultLabel();
+  const locale = useLocale();
+  const [rolesOpen, setRolesOpen] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const n = data.players.length;
+  const last = data.rounds.filter((r) => r.ended).at(-1);
+
+  const start = async () => {
+    setStarting(true);
+    await act("start");
+    setStarting(false);
+  };
+  const onStart = () => {
+    if (n < MIN_PLAYERS_RECOMMENDED) return ask(t("warnFewPlayers", { count: n }), start, false);
+    if (data.deckTotal !== n) return ask(t("warnDeck", { deck: data.deckTotal, count: n }), start, false);
+    void start();
+  };
+
+  return (
+    <>
+      <CodeBig code={data.game.code} label={t("codeLabel")} />
+      {last && (
+        <p className="panel text-center font-semibold text-gold-soft">
+          {tc("round")} {last.number}: {result(last.winner)}
+        </p>
+      )}
+      <QRPanel code={data.game.code} />
+      <PlayerList players={data.players}>
+        {(p) => (
+          <button
+            type="button"
+            className="btn btn-ghost min-h-12 px-3 text-sm"
+            onClick={() => ask(t("kickConfirm", { name: p.name }), () => void act("kick", { playerId: p.id }))}
+          >
+            {tc("kick")}
+          </button>
+        )}
+      </PlayerList>
+      <section className="panel space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm text-muted">{tr("deckVsPlayers", { deck: data.deckTotal, players: n })}</p>
+          <span className={`text-sm font-bold ${data.deckTotal === n ? "text-green-300" : "text-amber-300"}`}>
+            {data.deckTotal === n ? "✓" : "!"}
+          </span>
+        </div>
+        <ul className="flex flex-wrap gap-2 text-sm">
+          {data.roles
+            .filter((r) => r.count > 0)
+            .map((r) => (
+              <li key={r.id} className="rounded-full bg-navy px-3 py-1">
+                {r.emoji} {roleName(r, locale)} × {r.count}
+              </li>
+            ))}
+        </ul>
+        <button type="button" className="btn btn-ghost w-full" onClick={() => setRolesOpen(true)}>
+          {t("manageRoles")}
+        </button>
+      </section>
+      <p className="text-center text-sm text-muted">{n < MIN_PLAYERS_HARD ? t("needMore") : t("hint")}</p>
+      <button type="button" className="btn btn-gold w-full text-lg" disabled={n < MIN_PLAYERS_HARD || starting} onClick={onStart}>
+        {starting ? t("starting") : t("startRound")}
+      </button>
+      {rolesOpen && <RoleManager data={data} code={code} token={token} onClose={() => setRolesOpen(false)} onSaved={refresh} />}
+    </>
+  );
+}
+
+function scriptSteps(data: AdminState, phase: "night" | "day", t: ReturnType<typeof useTranslations>, locale: string) {
+  if (phase === "day") return [t("dayAnnounce"), t("dayDiscuss"), t("dayVote"), t("dayDone")];
+  const present = new Set(data.players.map((p) => p.role?.id).filter(Boolean));
+  const waking = data.roles
+    .filter((r) => r.wakesAtNight && present.has(r.id))
+    .sort((a, b) => (a.nightOrder ?? 99) - (b.nightOrder ?? 99));
+  const std = (k: string) => ["mafia", "detective", "doctor"].includes(k);
+  const steps = [t("everyoneClose")];
+  for (const r of waking) {
+    const name = roleName(r, locale);
+    steps.push(std(r.key) ? t(`${r.key}Wake`) : t("wake", { role: name }));
+    steps.push(std(r.key) ? t(`${r.key}Sleep`) : t("sleep", { role: name }));
+  }
+  steps.push(t("everyoneOpen"));
+  return steps;
+}
+
+function Dashboard({ data, act, ask }: { data: AdminState; act: Act; ask: Ask }) {
+  const t = useTranslations("dash");
+  const ts = useTranslations("script");
+  const tc = useTranslations("common");
+  const te = useTranslations("end");
+  const tl = useTranslations("lobby");
+  const result = useResultLabel();
+  const locale = useLocale();
+  const { phase, winner, round } = data.game;
+  const [step, setStep] = useState(0);
+  const [optimistic, setOptimistic] = useState<Record<string, boolean>>({});
+  const [menu, setMenu] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => setStep(0), [phase, round]);
+
+  const steps = useMemo(
+    () => (phase === "night" || phase === "day" ? scriptSteps(data, phase, ts, locale) : []),
+    [data, phase, ts, locale],
+  );
+
+  const toggleAlive = async (p: AdminPlayer, alive: boolean) => {
+    setOptimistic((o) => ({ ...o, [p.id]: alive }));
+    await act("alive", { playerId: p.id, alive });
+    setOptimistic((o) => {
+      const { [p.id]: _drop, ...rest } = o;
+      void _drop;
+      return rest;
+    });
+  };
+
+  const rows = [...data.players]
+    .map((p) => ({ ...p, alive: optimistic[p.id] ?? p.alive }))
+    .sort((a, b) => Number(b.alive) - Number(a.alive));
+
+  const copySummary = async () => {
+    const lines = [`${data.game.code}`, ...data.rounds.filter((r) => r.ended).map((r) => `${tc("round")} ${r.number}: ${result(r.winner)}`)];
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      /* blocked */
+    }
+  };
+
+  const winText = winner === "citizens" ? t("winCitizens") : winner === "mafia" ? t("winMafia") : t("winNone");
+
+  return (
+    <>
+      <div className="panel flex items-center justify-between gap-2">
+        <div>
+          <p className="text-lg font-black">{t("round", { n: round })}</p>
+          <span
+            className={`mt-1 inline-block rounded-full px-3 py-0.5 text-sm font-bold ${
+              phase === "night" ? "bg-indigo-900 text-indigo-200" : phase === "day" ? "bg-amber-700/60 text-amber-100" : "bg-gold/20 text-gold-soft"
+            }`}
+          >
+            {t(`phase.${phase}`)}
+          </span>
+        </div>
+        <div className="flex gap-4 text-center">
+          <div>
+            <p className="text-2xl font-black text-red-300">{data.alive.mafia}</p>
+            <p className="text-xs text-muted">{t("aliveMafia")}</p>
+          </div>
+          <div>
+            <p className="text-2xl font-black text-green-300">{data.alive.others}</p>
+            <p className="text-xs text-muted">{t("aliveOthers")}</p>
+          </div>
+        </div>
+      </div>
+
+      {winner && (
+        <div role="status" className="rounded-2xl border-2 border-gold bg-gold/15 p-5 text-center text-2xl font-black text-gold-soft">
+          {winText}
+          <div className="mt-4 flex gap-3">
+            <button type="button" className="btn btn-gold flex-1 text-base" onClick={() => void act("new-round")}>
+              {t("newRound")}
+            </button>
+            <button type="button" className="btn btn-danger flex-1 text-base" onClick={() => ask(t("confirmEndGame"), () => void act("end-game"))}>
+              {t("endGame")}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!winner && steps.length > 0 && (
+        <section className="panel" aria-label={t("script")}>
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="font-bold">{t("script")}</h2>
+            <button type="button" className="btn btn-ghost min-h-12 px-3 text-sm" onClick={() => void act("phase", { phase: phase === "night" ? "day" : "night" })}>
+              {phase === "night" ? t("toDay") : t("toNight")}
+            </button>
+          </div>
+          <ol className="space-y-1.5">
+            {steps.map((s, i) => (
+              <li
+                key={i}
+                aria-current={i === step ? "step" : undefined}
+                className={`rounded-lg px-3 py-2 text-sm leading-relaxed ${i === step ? "bg-gold/20 font-bold text-gold-soft" : i < step ? "text-muted line-through" : "text-muted"}`}
+              >
+                {s}
+              </li>
+            ))}
+          </ol>
+          <button type="button" className="btn btn-gold mt-3 w-full" disabled={step >= steps.length} onClick={() => setStep((s) => s + 1)}>
+            {step >= steps.length ? t("scriptDone") : t("nextStep")}
+          </button>
+        </section>
+      )}
+
+      <section className="panel" aria-label={t("players")}>
+        <h2 className="mb-2 font-bold">
+          {t("players")} {data.kickedCount > 0 && <span className="text-sm font-normal text-muted">({t("kickedCount", { count: data.kickedCount })})</span>}
+        </h2>
+        <ul className="space-y-2">
+          {rows.map((p) => {
+            const mafia = p.role?.team === "mafia";
+            return (
+              <li
+                key={p.id}
+                className={`relative flex min-h-14 items-center gap-2 rounded-xl border px-3 ${mafia ? "border-blood/50 bg-blood/15" : "border-line bg-navy"} ${p.alive ? "" : "opacity-55"}`}
+              >
+                <span className="text-2xl" aria-hidden>{p.role?.emoji}</span>
+                <div className="min-w-0 flex-1">
+                  <p dir="auto" className={`truncate font-semibold ${p.alive ? "" : "line-through"}`} style={{ unicodeBidi: "plaintext" }}>
+                    {p.name}
+                  </p>
+                  {p.role && <p className="text-xs" style={{ color: p.role.team === "mafia" ? "#ff8a7a" : "#9be3b0" }}>{roleName(p.role as RoleCard, locale)}</p>}
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={p.alive}
+                  aria-label={`${p.name}: ${p.alive ? tc("alive") : tc("dead")}`}
+                  onClick={() => void toggleAlive(p, !p.alive)}
+                  className={`btn min-h-12 px-3 text-sm ${p.alive ? "bg-green-800 text-green-50" : "bg-red-900 text-red-50"}`}
+                >
+                  {p.alive ? tc("alive") : tc("dead")}
+                </button>
+                <button type="button" className="btn btn-ghost min-h-12 w-12 px-0" aria-label={tc("more")} aria-expanded={menu === p.id} onClick={() => setMenu(menu === p.id ? null : p.id)}>
+                  ⋯
+                </button>
+                {menu === p.id && (
+                  <div className="absolute end-2 top-full z-20 mt-1 rounded-xl border border-line bg-panel p-1 shadow-xl">
+                    <button
+                      type="button"
+                      className="btn min-h-12 w-full justify-start text-red-300"
+                      onClick={() => {
+                        setMenu(null);
+                        ask(tl("kickConfirm", { name: p.name }), () => void act("kick", { playerId: p.id }));
+                      }}
+                    >
+                      {tc("kick")}
+                    </button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      {winner && (
+        <button type="button" className="btn btn-ghost w-full" onClick={copySummary}>
+          {copied ? t("summaryCopied") : t("summary")}
+        </button>
+      )}
+      <p className="sr-only">{te("rounds", { n: data.rounds.length })}</p>
+
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-ink/95 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur" aria-label={t("players")}>
+        <div className="mx-auto grid max-w-md grid-cols-4 gap-2">
+          {(
+            [
+              ["endRound", "confirmEndRound", () => act("end-round")],
+              ["newRound", "confirmNewRound", () => act("new-round")],
+              ["restart", "confirmRestart", () => act("restart")],
+              ["endGame", "confirmEndGame", () => act("end-game")],
+            ] as const
+          ).map(([label, msg, run]) => (
+            <button key={label} type="button" className={`btn min-h-12 px-1 text-xs leading-tight ${label === "endGame" ? "btn-danger" : "btn-ghost"}`} onClick={() => ask(t(msg), () => void run())}>
+              {t(label)}
+            </button>
+          ))}
+        </div>
+      </nav>
+    </>
+  );
+}
+
+function EndScreen({ data }: { data: AdminState }) {
+  const te = useTranslations("end");
+  const t = useTranslations("dash");
+  const tc = useTranslations("common");
+  const result = useResultLabel();
+  const [copied, setCopied] = useState(false);
+  const ended = data.rounds.filter((r) => r.ended);
+  const last = ended.at(-1);
+  const summary = [data.game.code, ...ended.map((r) => `${tc("round")} ${r.number}: ${result(r.winner)}`)].join("\n");
+  return (
+    <div className="space-y-4 py-8 text-center">
+      <div className="text-6xl" aria-hidden>🎭</div>
+      <h1 className="text-3xl font-black text-gold-soft">{te("title")}</h1>
+      {last && <p className="text-lg">{te("lastWinner", { result: result(last.winner) })}</p>}
+      <p className="text-muted">{te("rounds", { n: ended.length })}</p>
+      <div className="flex flex-col gap-3">
+        <button
+          type="button"
+          className="btn btn-ghost"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(summary);
+              setCopied(true);
+            } catch {
+              /* blocked */
+            }
+          }}
+        >
+          {copied ? t("summaryCopied") : t("summary")}
+        </button>
+        <Link href="/" className="btn btn-gold">{te("backHome")}</Link>
+      </div>
+    </div>
+  );
+}

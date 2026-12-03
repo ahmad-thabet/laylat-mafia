@@ -198,6 +198,7 @@ export async function playerState(game: Game, player: Player, db: Db) {
     winner: game.winner,
     round: game.currentRound,
     playerStatus: player.status,
+    dealtAt: null as string | null,
     storytellerName: game.storytellerName,
   };
   if (player.status === "kicked") {
@@ -219,6 +220,7 @@ export async function playerState(game: Game, player: Player, db: Db) {
   if (game.status === "playing") {
     const r = await currentRound(db, game);
     if (r) {
+      out.dealtAt = r.startedAt.toISOString();
       const [row] = await db
         .select({ role: roles, alive: assignments.alive })
         .from(assignments)
