@@ -112,4 +112,32 @@ test("8 players on separate sessions play a full game: silence, sniper, bomber, 
   await page.getByRole("button", { name: "New round" }).first().click();
   await expect(page.getByText("Round 2")).toBeVisible();
   for (const n of NAMES) await expect(phones.get(n)!.getByText("Round 2")).toBeVisible({ timeout: 15_000 });
+
+  // Ann forgot her recovery code: the owner issues a new one, the old one stops working
+  const ann = phones.get("Ann")!;
+  await ann.goto("/en/profile");
+  await expect(ann.getByRole("heading", { name: "My profile" })).toBeVisible();
+  const oldCode = (await ann.locator("p.font-mono").innerText()).trim();
+  await ann.getByRole("button", { name: "I saved it" }).click();
+
+  const owner = await (await browser.newContext({ viewport: { width: 375, height: 760 } })).newPage();
+  await owner.goto("/en/admin");
+  await owner.getByLabel("Admin password").fill("e2e-admin-pw");
+  await owner.getByRole("button", { name: "Sign in" }).click();
+  await expect(owner.getByRole("heading", { name: "Players" })).toBeVisible();
+  await owner.locator("li", { hasText: "Ann" }).first().getByRole("button", { name: "Open" }).click();
+  await owner.getByRole("button", { name: "Issue new recovery code" }).click();
+  await owner.getByRole("button", { name: "Confirm" }).click();
+  const newCode = (await owner.getByTestId("new-recovery-code").innerText()).trim();
+  expect(newCode).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  expect(newCode).not.toBe(oldCode);
+
+  const fresh = await (await browser.newContext({ viewport: { width: 375, height: 760 } })).newPage();
+  await fresh.goto("/en/profile");
+  await fresh.getByPlaceholder("XXXX-XXXX-XXXX").fill(oldCode);
+  await fresh.getByRole("button", { name: "Restore", exact: true }).click();
+  await expect(fresh.getByRole("alert")).toBeVisible();
+  await fresh.getByPlaceholder("XXXX-XXXX-XXXX").fill(newCode);
+  await fresh.getByRole("button", { name: "Restore", exact: true }).click();
+  await expect(fresh.getByText("History")).toBeVisible({ timeout: 10_000 });
 });

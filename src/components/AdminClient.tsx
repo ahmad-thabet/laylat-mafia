@@ -27,6 +27,7 @@ export function AdminClient() {
   const [rows, setRows] = useState<Row[]>([]);
   const [gamesList, setGamesList] = useState<GameRow[]>([]);
   const [detail, setDetail] = useState<Detail | null>(null);
+  const [newCode, setNewCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ message: string; run: () => void } | null>(null);
 
@@ -78,6 +79,18 @@ export function AdminClient() {
         await apiFetch(`/api/owner/profiles/${id}`, { method: "DELETE" });
         setDetail(null);
         await load();
+      },
+    });
+  const issueCode = (id: string) =>
+    setConfirm({
+      message: t("confirmIssueCode"),
+      run: async () => {
+        try {
+          const r = await apiFetch<{ recoveryCode: string }>(`/api/owner/profiles/${id}/recovery`, { method: "POST" });
+          setNewCode(r.recoveryCode);
+        } catch (e) {
+          setError(errText(e));
+        }
       },
     });
   const delGame = (code: string) =>
@@ -203,7 +216,7 @@ export function AdminClient() {
 
       {state === "in" && detail && (
         <>
-          <button type="button" className="btn btn-ghost" onClick={() => setDetail(null)}>
+          <button type="button" className="btn btn-ghost" onClick={() => { setDetail(null); setNewCode(null); }}>
             {t("back")}
           </button>
           <section className="panel space-y-2">
@@ -228,6 +241,16 @@ export function AdminClient() {
                 </li>
               ))}
             </ul>
+            <button type="button" className="btn btn-gold w-full" onClick={() => issueCode(detail.profile.id)}>
+              {t("issueCode")}
+            </button>
+            {newCode && (
+              <div role="status" className="rounded-xl border border-gold bg-gold/10 p-3 text-center">
+                <p className="mb-1 text-sm">{t("newCodeTitle")}</p>
+                <p dir="ltr" className="font-mono text-2xl font-black tracking-wider text-gold-soft" data-testid="new-recovery-code">{newCode}</p>
+                <button type="button" className="btn btn-ghost mt-2 w-full" onClick={() => setNewCode(null)}>{t("dismissCode")}</button>
+              </div>
+            )}
             <button type="button" className="btn btn-danger w-full" onClick={() => delProfile(detail.profile.id)}>
               {t("delete")}
             </button>

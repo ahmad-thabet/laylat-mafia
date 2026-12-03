@@ -327,6 +327,10 @@
     "confirmDeleteGame": "Delete this game?",
     "back": "Back to list",
     "none": "Nothing yet",
-    "refresh": "Refresh"
+    "refresh": "Refresh",
+    "issueCode": "Issue new recovery code",
+    "confirmIssueCode": "Issue a new recovery code? The old code stops working.",
+    "newCodeTitle": "New recovery code. Shown once, give it to the player.",
+    "dismissCode": "I gave it to the player"
   }
 }

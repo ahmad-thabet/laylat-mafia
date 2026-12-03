@@ -290,6 +290,18 @@ export async function adminDeleteProfile(id: string) {
   return { ok: true };
 }
 
+/** The stored code is hashed and cannot be read back, so the admin issues a fresh one that replaces the old. */
+export async function adminIssueRecovery(id: string) {
+  const db = await getDb();
+  if (!z.string().uuid().safeParse(id).success) throw new ApiError(404, "NOT_FOUND", "Not found");
+  const code = newRecoveryCode();
+  const rows = await db.update(profiles).set({ recoveryHash: hashRecovery(code) }).where(eq(profiles.id, id)).returning({ id: profiles.id });
+  if (rows.length === 0) throw new ApiError(404, "NOT_FOUND", "Not found");
+  // Audit line: profile id prefix only, never the code or the name.
+  console.info(`[audit] admin issued a new recovery code for profile ${id.slice(0, 8)} at ${new Date().toISOString()}`);
+  return { recoveryCode: code };
+}
+
 export async function adminGames() {
   const db = await getDb();
   const rows = await db
