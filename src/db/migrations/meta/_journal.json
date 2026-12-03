@@ -15,6 +15,13 @@
       "when": 1796309117018,
       "tag": "0001_messy_xavin",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796311565822,
+      "tag": "0002_powerful_earthquake",
+      "breakpoints": true
     }
   ]
 }

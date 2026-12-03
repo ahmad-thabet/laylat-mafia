@@ -57,7 +57,7 @@ describe("game lifecycle", () => {
     expect(info).toEqual({ exists: true, status: "lobby", playerCount: 2 });
     expect((await json(await call(publicRoute as Handler, "ZZZZ"))).exists).toBe(false);
     const a = await admin(g);
-    expect(a.roles.map((r: { key: string }) => r.key)).toEqual(["mafia", "detective", "doctor", "citizen"]);
+    expect(a.roles.map((r: { key: string }) => r.key)).toEqual(["mafia", "boss", "silent_mafia", "detective", "doctor", "sniper", "bomber", "citizen"]);
   });
 
   it("rejects duplicate names (409) and bad tokens (401)", async () => {

@@ -34,6 +34,7 @@ export const games = pgTable(
     currentRound: integer("current_round").notNull().default(0),
     winner: winnerEnum("winner"),
     version: integer("version").notNull().default(0),
+    sniperShots: integer("sniper_shots").notNull().default(1),
     createdAt: tz("created_at").notNull().defaultNow(),
     updatedAt: tz("updated_at").notNull().defaultNow(),
     lastActivityAt: tz("last_activity_at").notNull().defaultNow(),
@@ -149,6 +150,8 @@ export const assignments = pgTable(
     playerId: uuid("player_id").notNull().references(() => players.id, { onDelete: "cascade" }),
     roleId: uuid("role_id").notNull().references(() => roles.id, { onDelete: "cascade" }),
     alive: boolean("alive").notNull().default(true),
+    shotsUsed: integer("shots_used").notNull().default(0),
+    silenced: boolean("silenced").notNull().default(false),
   },
   (t) => [primaryKey({ columns: [t.roundId, t.playerId] }), index("assignments_round_idx").on(t.roundId)],
 );

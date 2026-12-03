@@ -119,6 +119,12 @@ export function PlayerView({ code, token, onInvalid }: { code: string; token: st
       {!data.alive && !over && (
         <div role="status" className="rounded-2xl bg-red-900/50 p-3 text-center font-bold text-red-100">{t("eliminated")}</div>
       )}
+      {data.silenced && !over && (
+        <div role="status" className="rounded-2xl bg-amber-900/50 p-3 text-center font-bold text-amber-100">🤐 {t("silenced")}</div>
+      )}
+      {data.role?.key === "sniper" && data.shotsLeft !== undefined && data.alive && (
+        <p className="text-center text-sm text-muted">🎯 {t("shotsLeft", { count: data.shotsLeft })}</p>
+      )}
       <PlayerCard role={data.role} alive={data.alive} dealKey={`${data.round}:${data.dealtAt ?? ""}`} />
       {"wakeLock" in navigator && (
         <button type="button" className="btn btn-ghost w-full" onClick={toggleAwake} aria-pressed={awake}>

@@ -13,6 +13,7 @@ import {
   MAX_ROLES,
   MIN_PLAYERS_HARD,
   normalizeCode,
+  SNIPER_SHOTS_MAX,
   suggestDeck,
   type Winner,
 } from "./game-logic";
@@ -223,7 +224,7 @@ export async function playerState(game: Game, player: Player, db: Db) {
     if (r) {
       out.dealtAt = r.startedAt.toISOString();
       const [row] = await db
-        .select({ role: roles, alive: assignments.alive })
+        .select({ role: roles, alive: assignments.alive, silenced: assignments.silenced, shotsUsed: assignments.shotsUsed })
         .from(assignments)
         .innerJoin(roles, eq(roles.id, assignments.roleId))
         .where(and(eq(assignments.roundId, r.id), eq(assignments.playerId, player.id)))
@@ -231,10 +232,12 @@ export async function playerState(game: Game, player: Player, db: Db) {
       if (row) {
         out.role = publicRole(row.role);
         out.alive = row.alive;
+        out.silenced = row.silenced && row.alive;
+        if (row.role.key === "sniper") out.shotsLeft = Math.max(0, game.sniperShots - row.shotsUsed);
       }
     }
   }
-  return out as typeof base & { alive: boolean; players: { id: string; name: string }[]; lastWinner?: Winner | null; role?: ReturnType<typeof publicRole> };
+  return out as typeof base & { alive: boolean; players: { id: string; name: string }[]; lastWinner?: Winner | null; role?: ReturnType<typeof publicRole>; silenced?: boolean; shotsLeft?: number };
 }
 
 export async function setPlayerLocale(req: Request, rawCode: string, locale: "en" | "ar") {
@@ -259,7 +262,7 @@ export async function adminState(game: Game, db: Db) {
     .from(players)
     .where(and(eq(players.gameId, game.id), eq(players.status, "kicked")));
   const roleById = new Map(roleRows.map((r) => [r.id, r]));
-  const assign = new Map<string, { roleId: string; alive: boolean }>();
+  const assign = new Map<string, { roleId: string; alive: boolean; shotsUsed: number; silenced: boolean }>();
   if (rd && game.status === "playing") {
     const rows = await db.select().from(assignments).where(eq(assignments.roundId, rd.id));
     for (const a of rows) assign.set(a.playerId, a);
@@ -273,6 +276,8 @@ export async function adminState(game: Game, db: Db) {
       status: p.status,
       alive: a ? a.alive : p.alive,
       role: r ? publicRole(r) : null,
+      silenced: a ? a.silenced && a.alive : false,
+      shotsLeft: r?.key === "sniper" && a ? Math.max(0, game.sniperShots - a.shotsUsed) : null,
     };
   });
   const aliveRows = playerList.filter((p) => p.role && p.alive);
@@ -295,6 +300,8 @@ export async function adminState(game: Game, db: Db) {
       nightOrder: r.nightOrder,
     })),
     deckTotal: deckTotal(roleRows),
+    citizens: Math.max(0, playerRows.length - deckTotal(roleRows)),
+    sniperShots: game.sniperShots,
     suggestedDeck: suggestDeck(playerRows.length),
     alive: { mafia: aliveMafia, others: aliveRows.length - aliveMafia },
     rounds: roundRows.map((r) => ({ number: r.number, winner: r.winner, ended: r.endedAt !== null })),
@@ -341,6 +348,11 @@ async function recheckWin(tx: Tx, game: Game) {
     await tx.update(games).set({ winner: null, phase: "day" }).where(eq(games.id, game.id));
     await clearRoundLog(tx, game.id, rd.number);
   }
+}
+
+async function clearSilence(tx: Tx, game: Game) {
+  const rd = await currentRound(tx, game);
+  if (rd) await tx.update(assignments).set({ silenced: false }).where(eq(assignments.roundId, rd.id));
 }
 
 async function dealRound(tx: Tx, game: Game, roundNumber: number) {
@@ -423,6 +435,53 @@ export const adminActions = {
         throw new ApiError(409, "NO_ACTIVE_ROUND", "No round is running");
       }
       await tx.update(games).set({ phase }).where(eq(games.id, g.id));
+      if (phase === "night") await clearSilence(tx, g);
+    }),
+
+  /** The Sniper shoots a player. A Mafia hit keeps the Sniper in, any other hit eliminates him too. */
+  sniper: (req: Request, code: string, input: { sniperId: string; targetId: string }) =>
+    mutate(req, code, async (tx, g) => {
+      if (g.status !== "playing" || g.phase === "ended") throw new ApiError(409, "NO_ACTIVE_ROUND", "No round is running");
+      const rd = await currentRound(tx, g);
+      if (!rd) throw new ApiError(409, "NO_ACTIVE_ROUND", "No round is running");
+      const rows = await tx
+        .select({ a: assignments, r: roles, p: players })
+        .from(assignments)
+        .innerJoin(roles, eq(roles.id, assignments.roleId))
+        .innerJoin(players, eq(players.id, assignments.playerId))
+        .where(and(eq(assignments.roundId, rd.id), inArray(assignments.playerId, [input.sniperId, input.targetId]), eq(players.status, "active")));
+      const sn = rows.find((x) => x.a.playerId === input.sniperId);
+      const tg = rows.find((x) => x.a.playerId === input.targetId);
+      if (!sn || sn.r.key !== "sniper") throw new ApiError(400, "NOT_A_SNIPER", "That player is not the Sniper");
+      if (!tg || input.sniperId === input.targetId) throw new ApiError(404, "PLAYER_NOT_FOUND", "Player not found");
+      if (!sn.a.alive) throw new ApiError(409, "SNIPER_OUT", "The Sniper is already out");
+      if (!tg.a.alive) throw new ApiError(409, "ALREADY_OUT", "That player is already out");
+      if (sn.a.shotsUsed >= g.sniperShots) throw new ApiError(409, "NO_SHOTS_LEFT", "The Sniper has no shots left");
+      const hitMafia = tg.r.team === "mafia";
+      const out = hitMafia ? [input.targetId] : [input.targetId, input.sniperId];
+      await tx.update(assignments).set({ alive: false }).where(and(eq(assignments.roundId, rd.id), inArray(assignments.playerId, out)));
+      await tx.update(players).set({ alive: false }).where(inArray(players.id, out));
+      await tx.update(assignments).set({ shotsUsed: sn.a.shotsUsed + 1 }).where(and(eq(assignments.roundId, rd.id), eq(assignments.playerId, input.sniperId)));
+      await recheckWin(tx, g);
+      return { hitMafia };
+    }),
+
+  /** Silent mafia silences one alive player for this round (null clears it). */
+  silence: (req: Request, code: string, input: { playerId: string | null }) =>
+    mutate(req, code, async (tx, g) => {
+      if (g.status !== "playing") throw new ApiError(409, "NO_ACTIVE_ROUND", "No round is running");
+      const rd = await currentRound(tx, g);
+      if (!rd) throw new ApiError(409, "NO_ACTIVE_ROUND", "No round is running");
+      await clearSilence(tx, g);
+      if (!input.playerId) return;
+      const [row] = await tx
+        .select({ a: assignments })
+        .from(assignments)
+        .innerJoin(players, eq(players.id, assignments.playerId))
+        .where(and(eq(assignments.roundId, rd.id), eq(assignments.playerId, input.playerId), eq(players.status, "active")));
+      if (!row) throw new ApiError(404, "PLAYER_NOT_FOUND", "Player not found");
+      if (!row.a.alive) throw new ApiError(409, "ALREADY_OUT", "That player is already out");
+      await tx.update(assignments).set({ silenced: true }).where(and(eq(assignments.roundId, rd.id), eq(assignments.playerId, input.playerId)));
     }),
 
   setAlive: (req: Request, code: string, input: { playerId: string; alive: boolean }) =>
@@ -461,7 +520,7 @@ export const adminActions = {
       const deck = suggestDeck(n);
       const rs = await tx.select().from(roles).where(eq(roles.gameId, g.id));
       for (const r of rs) {
-        const count = r.key in deck ? deck[r.key as keyof typeof deck] : 0;
+        const count = r.key !== "citizen" && r.key in deck ? deck[r.key as keyof typeof deck] : 0;
         await tx.update(roles).set({ count }).where(eq(roles.id, r.id));
       }
     }),
@@ -471,6 +530,9 @@ export const adminActions = {
       const existing = await tx.select().from(roles).where(eq(roles.gameId, g.id));
       const byId = new Map(existing.map((r) => [r.id, r]));
       const structural = g.status === "lobby";
+      if (input.sniperShots !== undefined && structural) {
+        await tx.update(games).set({ sniperShots: input.sniperShots }).where(eq(games.id, g.id));
+      }
       if (!structural) {
         // During a round only names/descriptions may change.
         for (const r of input.roles) {
@@ -503,7 +565,7 @@ export const adminActions = {
           team: r.team,
           emoji: r.emoji,
           color: r.color,
-          count: r.count,
+          count: r.id && byId.get(r.id)?.key === "citizen" ? 0 : r.count,
           wakesAtNight: r.wakesAtNight,
           nightOrder: r.wakesAtNight ? r.nightOrder : null,
           sortOrder: i,
@@ -538,6 +600,7 @@ export const rolesSchema = z.object({
     )
     .min(1)
     .max(MAX_ROLES),
+  sniperShots: z.number().int().min(1).max(SNIPER_SHOTS_MAX).optional(),
 });
 export type RolesInput = z.infer<typeof rolesSchema>;
 

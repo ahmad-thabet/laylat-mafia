@@ -47,6 +47,7 @@ for (const loc of ["en", "ar"]) await shot(host, "lobby", loc);
 await host.goto(`${base}/en/g/${code}`);
 await host.getByRole("button", { name: "Roles and deck" }).click();
 await host.getByRole("button", { name: "Suggest deck" }).click();
+for (const e of ["💣", "🎯", "🤐"]) await host.locator("li", { hasText: e }).getByRole("button", { name: "More" }).click();
 await host.getByRole("button", { name: "Save roles" }).click();
 await host.waitForTimeout(500);
 await host.screenshot({ path: `${out}/roles-en-dark.png` });

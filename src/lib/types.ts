@@ -26,6 +26,8 @@ export interface AdminPlayer {
   status: "active" | "kicked";
   alive: boolean;
   role: RoleCard | null;
+  silenced: boolean;
+  shotsLeft: number | null;
 }
 
 export interface AdminState {
@@ -42,6 +44,8 @@ export interface AdminState {
   kickedCount: number;
   roles: AdminRole[];
   deckTotal: number;
+  citizens: number;
+  sniperShots: number;
   suggestedDeck: { mafia: number; detective: number; doctor: number; citizen: number };
   alive: { mafia: number; others: number };
   rounds: { number: number; winner: Winner | null; ended: boolean }[];
@@ -61,6 +65,8 @@ export interface MeState {
   players: { id: string; name: string }[];
   lastWinner?: Winner | null;
   role?: RoleCard;
+  silenced?: boolean;
+  shotsLeft?: number;
 }
 
 export const roleName = (r: { nameEn: string; nameAr: string }, locale: string) => (locale === "ar" ? r.nameAr : r.nameEn);

@@ -27,20 +27,18 @@ describe("generateCode", () => {
 });
 
 describe("suggestDeck", () => {
-  it("7 players: 2 mafia, 1 detective, 1 doctor, 3 citizens", () => {
-    expect(suggestDeck(7)).toEqual({ mafia: 2, detective: 1, doctor: 1, citizen: 3 });
+  it("7 players: 2 mafia, 1 detective, 1 doctor (citizens are automatic)", () => {
+    expect(suggestDeck(7)).toEqual({ mafia: 2, detective: 1, doctor: 1 });
   });
   it("small games skip detective and doctor", () => {
-    expect(suggestDeck(3)).toEqual({ mafia: 1, detective: 0, doctor: 0, citizen: 2 });
-    expect(suggestDeck(4)).toEqual({ mafia: 1, detective: 0, doctor: 0, citizen: 3 });
+    expect(suggestDeck(3)).toEqual({ mafia: 1, detective: 0, doctor: 0 });
+    expect(suggestDeck(4)).toEqual({ mafia: 1, detective: 0, doctor: 0 });
   });
-  it("always sums to n (n>=3) and never goes negative", () => {
+  it("specials never exceed the player count (n>=3)", () => {
     for (let n = 3; n <= 30; n++) {
       const d = suggestDeck(n);
-      expect(d.mafia + d.detective + d.doctor + d.citizen).toBe(n);
-      expect(d.citizen).toBeGreaterThanOrEqual(0);
+      expect(d.mafia + d.detective + d.doctor).toBeLessThanOrEqual(n);
     }
-    expect(suggestDeck(0).citizen).toBe(0);
   });
 });
 

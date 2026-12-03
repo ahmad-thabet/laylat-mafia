@@ -47,7 +47,10 @@ export function RoleManager({
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const total = useMemo(() => draft.reduce((s, r) => s + r.count, 0), [draft]);
+  const total = useMemo(() => draft.reduce((s, r) => s + (r.key === "citizen" ? 0 : r.count), 0), [draft]);
+  const citizens = Math.max(0, players - total);
+  const [shots, setShots] = useState(data.sniperShots);
+  const hasSniper = draft.some((r) => r.key === "sniper" && r.count > 0);
   const complete = draft.every((r) => r.nameEn.trim() && r.nameAr.trim() && r.descriptionEn.trim() && r.descriptionAr.trim());
 
   const patch = (k: string, p: Partial<Draft>) => {
@@ -58,7 +61,7 @@ export function RoleManager({
   const suggest = () => {
     const deck = suggestDeck(players);
     setSaved(false);
-    setDraft((d) => d.map((r) => ({ ...r, count: r.key in deck ? deck[r.key as keyof typeof deck] : 0 })));
+    setDraft((d) => d.map((r) => ({ ...r, count: r.key !== "citizen" && r.key in deck ? deck[r.key as keyof typeof deck] : 0 })));
   };
 
   const addCustom = () => {
@@ -80,9 +83,9 @@ export function RoleManager({
     try {
       const roles = draft.map((r) => ({
         id: r.id, nameEn: r.nameEn.trim(), nameAr: r.nameAr.trim(), descriptionEn: r.descriptionEn.trim(), descriptionAr: r.descriptionAr.trim(),
-        team: r.team, emoji: r.emoji.trim(), color: r.color, count: r.count, wakesAtNight: r.wakesAtNight, nightOrder: r.wakesAtNight ? (r.nightOrder ?? 9) : null,
+        team: r.team, emoji: r.emoji.trim(), color: r.color, count: r.key === "citizen" ? 0 : r.count, wakesAtNight: r.wakesAtNight, nightOrder: r.wakesAtNight ? (r.nightOrder ?? 9) : null,
       }));
-      await apiFetch(`/api/games/${code}/admin/roles`, { method: "PUT", token, body: { roles } });
+      await apiFetch(`/api/games/${code}/admin/roles`, { method: "PUT", token, body: { roles, sniperShots: shots } });
       setSaved(true);
       onSaved();
     } catch (e) {
@@ -138,9 +141,9 @@ export function RoleManager({
           <button type="button" className="btn btn-ghost" onClick={onClose}>{tc("close")}</button>
         </div>
 
-        <div className={`panel flex items-center justify-between ${total === players ? "border-green-700" : "border-amber-600"}`} role="status">
+        <div className={`panel flex items-center justify-between ${total <= players ? "border-green-700" : "border-amber-600"}`} role="status">
           <span>{t("deckVsPlayers", { deck: total, players })}</span>
-          <span className={total === players ? "text-green-300" : "text-amber-300"}>{total === players ? t("match") : t("mismatch")}</span>
+          <span className={total <= players ? "text-green-300" : "text-amber-300"}>{total <= players ? t("match") : t("mismatch")}</span>
         </div>
         {locked && <p className="text-sm text-amber-300">{t("locked")}</p>}
 
@@ -151,8 +154,19 @@ export function RoleManager({
           </div>
         )}
 
+        <p className="panel text-center font-bold" aria-label={t("sectionCitizens")}>👥 {t("citizensAuto", { count: citizens })}</p>
+        {!locked && hasSniper && (
+          <div className="panel flex items-center justify-between gap-3" role="group" aria-label={t("sniperShotsLabel")}>
+            <span className="font-semibold">🎯 {t("sniperShots")}</span>
+            <div className="flex items-center gap-1">
+              <button type="button" className="btn btn-ghost min-h-12 w-12 px-0 text-xl" aria-label={t("minus")} onClick={() => { setSaved(false); setShots((n) => Math.max(1, n - 1)); }}>−</button>
+              <span className="w-8 text-center text-xl font-black" aria-live="polite">{shots}</span>
+              <button type="button" className="btn btn-ghost min-h-12 w-12 px-0 text-xl" aria-label={t("plus")} onClick={() => { setSaved(false); setShots((n) => Math.min(5, n + 1)); }}>+</button>
+            </div>
+          </div>
+        )}
         <ul className="space-y-3">
-          {draft.map((r) => {
+          {draft.filter((r) => r.key !== "citizen").map((r) => {
             const name = r.nameEn || r.nameAr ? roleName(r, locale) || r.nameEn || r.nameAr : t("newRole");
             const open = editing === r._k;
             return (

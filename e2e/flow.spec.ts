@@ -145,3 +145,40 @@ test("profile is created on join, logs a won round, shows stats, restores by cod
   await page.getByRole("button", { name: "Open" }).first().click();
   await expect(page.getByText("Logged rounds")).toBeVisible();
 });
+
+test("v0.5: citizens are automatic and the bomber takes a player with him (EN, 375px)", async ({ browser, page }) => {
+  await page.goto("/en/create");
+  await page.getByLabel("Your name (Storyteller)").fill("Host");
+  await page.getByRole("button", { name: "Create game" }).click();
+  await expect(page).toHaveURL(/\/en\/g\/[A-Z2-9]{4}$/);
+  const url = page.url();
+  for (const n of ["Ann", "Ben", "Cy", "Dan"]) await newPlayer(browser, url, n);
+  await expect(page.getByRole("list").first()).toContainText("Dan", { timeout: 10_000 });
+  await page.getByRole("button", { name: "Roles and deck" }).click();
+  await expect(page.getByText(/Citizens \(automatic\)/).first()).toBeVisible();
+  await expect(page.getByText("Citizen", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Suggest deck" }).click();
+  await page.locator("li", { hasText: "💣" }).getByRole("button", { name: "More" }).click();
+  await page.getByRole("button", { name: "Save roles" }).click();
+  await expect(page.getByRole("button", { name: "Roles saved" })).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Start round" }).click();
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await expect(page.getByText("Round 1")).toBeVisible();
+  await page.locator("li", { hasText: "💣" }).getByRole("switch").click();
+  await expect(page.getByRole("dialog", { name: "Bomber takes one player with him" })).toBeVisible();
+  const dlg = page.getByRole("dialog", { name: "Bomber takes one player with him" });
+  await dlg.locator("select").selectOption({ index: 2 });
+  await dlg.getByRole("button", { name: "Confirm" }).click();
+  await expect(page.getByRole("switch", { name: /Eliminated/ })).toHaveCount(2, { timeout: 10_000 });
+});
+
+test("v0.5: Arabic Roles dialog shows automatic citizens (RTL, 375px)", async ({ page }) => {
+  await page.goto("/ar/create");
+  await page.getByLabel("اسمك (الراوي)").fill("Host");
+  await page.getByRole("button", { name: "إنشاء اللعبة" }).click();
+  await expect(page).toHaveURL(/\/ar\/g\/[A-Z2-9]{4}$/);
+  await page.getByRole("button", { name: "الأدوار والبطاقات" }).click();
+  await expect(page.getByText(/المواطنون \(تلقائي\)/).first()).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+});

@@ -38,7 +38,6 @@ export interface SuggestedDeck {
   mafia: number;
   detective: number;
   doctor: number;
-  citizen: number;
 }
 
 export function suggestDeck(n: number): SuggestedDeck {
@@ -46,8 +45,7 @@ export function suggestDeck(n: number): SuggestedDeck {
   const mafia = Math.max(1, Math.floor(players / 3));
   const detective = players >= 5 ? 1 : 0;
   const doctor = players >= 5 ? 1 : 0;
-  const citizen = Math.max(0, players - mafia - detective - doctor);
-  return { mafia, detective, doctor, citizen };
+  return { mafia, detective, doctor };
 }
 
 /** Fisher-Yates with crypto randomness. Returns a new array. */
@@ -72,7 +70,8 @@ export interface DeckRole {
  */
 export function deal(playerIds: readonly string[], roles: readonly DeckRole[], citizenRoleId: string) {
   let pool: string[] = [];
-  for (const r of roles) for (let i = 0; i < r.count; i++) pool.push(r.id);
+  // Citizens are automatic: only special cards are dealt, everyone else is a Citizen.
+  for (const r of roles) if (r.id !== citizenRoleId) for (let i = 0; i < r.count; i++) pool.push(r.id);
   pool = shuffle(pool);
   if (pool.length > playerIds.length) pool = pool.slice(0, playerIds.length);
   while (pool.length < playerIds.length) pool.push(citizenRoleId);
@@ -80,8 +79,9 @@ export function deal(playerIds: readonly string[], roles: readonly DeckRole[], c
   return playerIds.map((playerId, i) => ({ playerId, roleId: pool[i] }));
 }
 
-export function deckTotal(roles: readonly { count: number }[]): number {
-  return roles.reduce((s, r) => s + r.count, 0);
+/** Number of special cards (the Citizen role is automatic and never counted). */
+export function deckTotal(roles: readonly { count: number; key?: string }[]): number {
+  return roles.reduce((s, r) => s + (r.key === "citizen" ? 0 : r.count), 0);
 }
 
 export function checkWin(alive: readonly { team: Team }[]): Winner | null {
@@ -92,6 +92,9 @@ export function checkWin(alive: readonly { team: Team }[]): Winner | null {
   if (aliveMafia >= aliveOthers) return "mafia";
   return null;
 }
+
+export const SNIPER_SHOTS_DEFAULT = 1;
+export const SNIPER_SHOTS_MAX = 5;
 
 export const DEFAULT_ROLES = [
   {
@@ -106,13 +109,35 @@ export const DEFAULT_ROLES = [
     descriptionAr: "أنت تعرف أفراد المافيا. في الليل تختارون ضحية بصمت. في النهار اندمج مع الجميع.",
   },
   {
+    key: "boss",
+    nameEn: "Boss",
+    nameAr: "الزعيم",
+    team: "mafia" as Team,
+    emoji: "👑",
+    color: "#922b21",
+    nightOrder: null,
+    descriptionEn: "You are Mafia and you know your team. When the Mafia disagree at night, you make the final decision.",
+    descriptionAr: "أنت من المافيا وتعرف فريقك. عندما تختلف المافيا في الليل يكون القرار النهائي لك.",
+  },
+  {
+    key: "silent_mafia",
+    nameEn: "Silent mafia",
+    nameAr: "مافيا الصمت",
+    team: "mafia" as Team,
+    emoji: "🤐",
+    color: "#7b241c",
+    nightOrder: 2,
+    descriptionEn: "You are Mafia. Each night, silently choose one player to silence for the next round. They cannot speak.",
+    descriptionAr: "أنت من المافيا. في كل ليلة تختار لاعباً بصمت لإسكاته في الجولة التالية. لا يحق له الكلام.",
+  },
+  {
     key: "detective",
     nameEn: "Detective",
     nameAr: "محقق",
     team: "citizens" as Team,
     emoji: "🕵️",
     color: "#2980b9",
-    nightOrder: 2,
+    nightOrder: 3,
     descriptionEn: "At night, secretly check whether one player is Mafia.",
     descriptionAr: "في الليل تتحقق سراً إن كان لاعب واحد من المافيا.",
   },
@@ -123,9 +148,31 @@ export const DEFAULT_ROLES = [
     team: "citizens" as Team,
     emoji: "🩺",
     color: "#27ae60",
-    nightOrder: 3,
+    nightOrder: 4,
     descriptionEn: "At night, protect one player from being killed.",
     descriptionAr: "في الليل تحمي لاعباً واحداً من القتل.",
+  },
+  {
+    key: "sniper",
+    nameEn: "Sniper",
+    nameAr: "القناص",
+    team: "citizens" as Team,
+    emoji: "🎯",
+    color: "#16a085",
+    nightOrder: 5,
+    descriptionEn: "At night you may shoot one player. You have a limited number of shots. If you hit a Mafia member you stay in the game. If not, you are out.",
+    descriptionAr: "في الليل يمكنك إطلاق النار على لاعب واحد، ولديك عدد محدود من الطلقات. إن أصبت أحد المافيا تبقى في اللعبة، وإلا تخرج منها.",
+  },
+  {
+    key: "bomber",
+    nameEn: "Suicide bomber",
+    nameAr: "الانتحاري",
+    team: "citizens" as Team,
+    emoji: "💣",
+    color: "#e67e22",
+    nightOrder: null,
+    descriptionEn: "If the group votes you out, you take one other player out with you.",
+    descriptionAr: "إذا صوّتت المجموعة على إقصائك، تسحب معك لاعباً آخر خارج اللعبة.",
   },
   {
     key: "citizen",

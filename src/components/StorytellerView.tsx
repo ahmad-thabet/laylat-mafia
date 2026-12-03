@@ -117,7 +117,7 @@ function Lobby({
   };
   const onStart = () => {
     if (n < MIN_PLAYERS_RECOMMENDED) return ask(t("warnFewPlayers", { count: n }), start, false);
-    if (data.deckTotal !== n) return ask(t("warnDeck", { deck: data.deckTotal, count: n }), start, false);
+    if (data.deckTotal > n) return ask(t("warnDeck", { deck: data.deckTotal, count: n }), start, false);
     void start();
   };
 
@@ -144,18 +144,19 @@ function Lobby({
       <section className="panel space-y-3">
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm text-muted">{tr("deckVsPlayers", { deck: data.deckTotal, players: n })}</p>
-          <span className={`text-sm font-bold ${data.deckTotal === n ? "text-green-300" : "text-amber-300"}`}>
-            {data.deckTotal === n ? "✓" : "!"}
+          <span className={`text-sm font-bold ${data.deckTotal <= n ? "text-green-300" : "text-amber-300"}`}>
+            {data.deckTotal <= n ? "✓" : "!"}
           </span>
         </div>
         <ul className="flex flex-wrap gap-2 text-sm">
           {data.roles
-            .filter((r) => r.count > 0)
+            .filter((r) => r.count > 0 && r.key !== "citizen")
             .map((r) => (
               <li key={r.id} className="rounded-full bg-navy px-3 py-1">
                 {r.emoji} {roleName(r, locale)} × {r.count}
               </li>
             ))}
+          <li className="rounded-full bg-navy px-3 py-1">👥 {tr("citizensAuto", { count: data.citizens })}</li>
         </ul>
         <button type="button" className="btn btn-ghost w-full" onClick={() => setRolesOpen(true)}>
           {t("manageRoles")}
@@ -176,11 +177,13 @@ function Lobby({
 function scriptSteps(data: AdminState, phase: "night" | "day", t: ReturnType<typeof useTranslations>, locale: string) {
   if (phase === "day") return [t("dayAnnounce"), t("dayDiscuss"), t("dayVote"), t("dayDone")];
   const present = new Set(data.players.map((p) => p.role?.id).filter(Boolean));
+  const mafiaPresent = data.roles.some((r) => ["mafia", "boss"].includes(r.key) && present.has(r.id));
   const waking = data.roles
-    .filter((r) => r.wakesAtNight && present.has(r.id))
+    .filter((r) => r.wakesAtNight && present.has(r.id) && !(r.key === "mafia"))
     .sort((a, b) => (a.nightOrder ?? 99) - (b.nightOrder ?? 99));
-  const std = (k: string) => ["mafia", "detective", "doctor"].includes(k);
+  const std = (k: string) => ["mafia", "silent_mafia", "detective", "doctor", "sniper"].includes(k);
   const steps = [t("everyoneClose")];
+  if (mafiaPresent) steps.push(t("mafiaWake"), t("mafiaSleep"));
   for (const r of waking) {
     const name = roleName(r, locale);
     steps.push(std(r.key) ? t(`${r.key}Wake`) : t("wake", { role: name }));
@@ -203,6 +206,7 @@ function Dashboard({ data, act, ask }: { data: AdminState; act: Act; ask: Ask })
   const [optimistic, setOptimistic] = useState<Record<string, boolean>>({});
   const [menu, setMenu] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [pick, setPick] = useState<null | { kind: "sniper" | "silence" | "bomber"; bomberId?: string }>(null);
 
   useEffect(() => setStep(0), [phase, round]);
 
@@ -212,6 +216,7 @@ function Dashboard({ data, act, ask }: { data: AdminState; act: Act; ask: Ask })
   );
 
   const toggleAlive = async (p: AdminPlayer, alive: boolean) => {
+    if (!alive && p.role?.key === "bomber" && !winner) setPick({ kind: "bomber", bomberId: p.id });
     setOptimistic((o) => ({ ...o, [p.id]: alive }));
     await act("alive", { playerId: p.id, alive });
     setOptimistic((o) => {
@@ -277,6 +282,24 @@ function Dashboard({ data, act, ask }: { data: AdminState; act: Act; ask: Ask })
         </div>
       )}
 
+      {!winner && (phase === "night" || phase === "day") && data.players.some((p) => p.role?.key === "sniper" || p.role?.key === "silent_mafia") && (
+        <section className="panel space-y-2" aria-label={t("special")}>
+          <h2 className="font-bold">{t("special")}</h2>
+          <div className="flex gap-2">
+            {data.players.some((p) => p.role?.key === "sniper") && (
+              <button type="button" className="btn btn-ghost min-h-12 flex-1 text-sm" disabled={!data.players.some((p) => p.role?.key === "sniper" && p.alive && (p.shotsLeft ?? 0) > 0)} onClick={() => setPick({ kind: "sniper" })}>
+                🎯 {t("sniperShoots")}
+              </button>
+            )}
+            {data.players.some((p) => p.role?.key === "silent_mafia") && (
+              <button type="button" className="btn btn-ghost min-h-12 flex-1 text-sm" onClick={() => setPick({ kind: "silence" })}>
+                🤐 {t("silenceAction")}
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
       {!winner && steps.length > 0 && (
         <section className="panel" aria-label={t("script")}>
           <div className="mb-2 flex items-center justify-between">
@@ -302,6 +325,23 @@ function Dashboard({ data, act, ask }: { data: AdminState; act: Act; ask: Ask })
         </section>
       )}
 
+      {pick && (
+        <PickDialog
+          data={data}
+          pick={pick}
+          onClose={() => setPick(null)}
+          onDone={async (a, b) => {
+            const k = pick.kind;
+            setPick(null);
+            if (k === "sniper" && a && b) await act("sniper", { sniperId: a, targetId: b });
+            if (k === "silence") await act("silence", { playerId: a || null });
+            if (k === "bomber") {
+              if (a) await act("alive", { playerId: a, alive: false });
+            }
+          }}
+        />
+      )}
+
       <section className="panel" aria-label={t("players")}>
         <h2 className="mb-2 font-bold">
           {t("players")} {data.kickedCount > 0 && <span className="text-sm font-normal text-muted">({t("kickedCount", { count: data.kickedCount })})</span>}
@@ -319,6 +359,8 @@ function Dashboard({ data, act, ask }: { data: AdminState; act: Act; ask: Ask })
                   <p dir="auto" className={`truncate font-semibold ${p.alive ? "" : "line-through"}`} style={{ unicodeBidi: "plaintext" }}>
                     {p.name}
                   </p>
+                  {p.silenced && <p className="text-xs text-amber-300">🤐 {t("silencedBadge")}</p>}
+                  {p.role?.key === "sniper" && p.shotsLeft !== null && <p className="text-xs text-muted">🎯 {t("shotsLeft", { count: p.shotsLeft })}</p>}
                   {p.role && <p className="text-xs" style={{ color: p.role.team === "mafia" ? "#ff8a7a" : "#9be3b0" }}>{roleName(p.role as RoleCard, locale)}</p>}
                 </div>
                 <button
@@ -412,6 +454,60 @@ function EndScreen({ data }: { data: AdminState }) {
           {copied ? t("summaryCopied") : t("summary")}
         </button>
         <Link href="/" className="btn btn-gold">{te("backHome")}</Link>
+      </div>
+    </div>
+  );
+}
+
+function PickDialog({
+  data,
+  pick,
+  onClose,
+  onDone,
+}: {
+  data: AdminState;
+  pick: { kind: "sniper" | "silence" | "bomber"; bomberId?: string };
+  onClose: () => void;
+  onDone: (a: string, b?: string) => void | Promise<void>;
+}) {
+  const t = useTranslations("dash");
+  const alive = data.players.filter((p) => p.alive && p.id !== pick.bomberId);
+  const snipers = data.players.filter((p) => p.role?.key === "sniper" && p.alive && (p.shotsLeft ?? 0) > 0);
+  const [a, setA] = useState(pick.kind === "sniper" ? (snipers[0]?.id ?? "") : "");
+  const [b, setB] = useState("");
+  const title = pick.kind === "sniper" ? t("sniperShoots") : pick.kind === "silence" ? t("silenceAction") : t("bomberTitle");
+  const targets = pick.kind === "sniper" ? alive.filter((p) => p.id !== a) : alive;
+  const sel = "w-full rounded-xl border border-line bg-navy px-3 py-3 text-base";
+  const canGo = pick.kind === "sniper" ? !!a && !!b : true;
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="panel w-full max-w-sm space-y-3 bg-navy">
+        <h3 className="text-lg font-black">{title}</h3>
+        {pick.kind === "sniper" && (
+          <label className="block space-y-1 text-sm">
+            <span>{t("pickSniper")}</span>
+            <select className={sel} value={a} onChange={(e) => setA(e.target.value)}>
+              {snipers.map((p) => (<option key={p.id} value={p.id}>{p.name}</option>))}
+            </select>
+          </label>
+        )}
+        <label className="block space-y-1 text-sm">
+          <span>{pick.kind === "silence" ? t("pickSilenced") : t("pickTarget")}</span>
+          <select
+            className={sel}
+            value={pick.kind === "sniper" ? b : a}
+            onChange={(e) => (pick.kind === "sniper" ? setB(e.target.value) : setA(e.target.value))}
+          >
+            <option value="">{pick.kind === "sniper" ? "-" : t("nobody")}</option>
+            {targets.map((p) => (<option key={p.id} value={p.id}>{p.name}</option>))}
+          </select>
+        </label>
+        <div className="flex gap-3">
+          <button type="button" className="btn btn-ghost flex-1" onClick={onClose}>{t("cancel")}</button>
+          <button type="button" className="btn btn-gold flex-1" disabled={!canGo} onClick={() => void onDone(a, pick.kind === "sniper" ? b : undefined)}>
+            {pick.kind === "sniper" ? t("shoot") : t("apply")}
+          </button>
+        </div>
       </div>
     </div>
   );
