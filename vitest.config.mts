@@ -6,6 +6,6 @@ export default defineConfig({
   resolve: { alias: { "@": path.resolve(__dirname, "src") } },
   test: {
     include: ["tests/**/*.test.ts"],
-    env: { DATABASE_URL: "pglite:memory", CRON_SECRET: "test-secret" },
+    env: { DATABASE_URL: "pglite:memory", CRON_SECRET: "test-secret", ADMIN_PASSWORD: "test-admin-pw" },
   },
 });
