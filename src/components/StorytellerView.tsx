@@ -9,7 +9,7 @@ import { roleName, type AdminPlayer, type AdminState, type RoleCard } from "@/li
 import { ConfirmDialog } from "./ConfirmDialog";
 import { RemoveDialog } from "./RemoveDialog";
 import { CodeBig, QRPanel } from "./QRPanel";
-import { OfflineBanner, PlayerList } from "./common";
+import { OfflineBanner, PlayerList, VerifiedBadge } from "./common";
 import { RoleManager } from "./RoleManager";
 import { ScreenPanel } from "./ScreenPanel";
 import { NightPanel, WakeOrderEditor, wakeLabel } from "./NightPanel";
@@ -402,6 +402,7 @@ function Dashboard({ data, act, ask, remove }: { data: AdminState; act: Act; ask
                 <div className="min-w-0 flex-1">
                   <p dir="auto" className={`truncate font-semibold ${p.alive ? "" : "line-through"}`} style={{ unicodeBidi: "plaintext" }}>
                     {p.name}
+                    {p.verified && <> <VerifiedBadge /></>}
                   </p>
                   {p.silenced && <p className="text-xs text-amber-300">🤐 {t("silencedBadge")}</p>}
                   {p.duty && p.alive && <p className="text-xs text-red-300">{p.duty === "kill" ? "🔪" : p.duty === "silence" ? "🤐" : "🔪🤐"} {t(`duty_${p.duty}`)}</p>}

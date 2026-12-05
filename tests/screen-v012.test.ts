@@ -103,7 +103,7 @@ describe("TV screen", () => {
     expect(r.status).toBe(200);
     const j = await r.json();
     expect(j.status).toBe("lobby");
-    expect(j.alive).toEqual([{ name: "Zed" }]);
+    expect(j.alive).toEqual([{ name: "Zed", verified: false }]);
     expect(JSON.stringify(j)).not.toMatch(FORBIDDEN);
   });
 

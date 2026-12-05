@@ -7,7 +7,7 @@ import { useResultLabel } from "@/lib/use-error";
 import { roleName, type MeState } from "@/lib/types";
 import { PlayerCard } from "./PlayerCard";
 import { CodeBig } from "./QRPanel";
-import { OfflineBanner, PlayerList } from "./common";
+import { OfflineBanner, PlayerList, VerifiedBadge } from "./common";
 
 export function PlayerView({ code, token, onInvalid }: { code: string; token: string; onInvalid: () => void }) {
   const t = useTranslations("card");
@@ -112,7 +112,7 @@ export function PlayerView({ code, token, onInvalid }: { code: string; token: st
         {data.round > 0 && data.lastWinner && (
           <p className="panel text-center font-semibold text-gold-soft">{t("resultLine", { result: result(data.lastWinner) })}</p>
         )}
-        <p className="text-center text-muted">{tl("storyteller", { name: data.storytellerName })}</p>
+        <p className="text-center text-muted">{tl("storyteller", { name: data.storytellerName })}{data.storytellerVerified && <> <VerifiedBadge /></>}</p>
         <PlayerList players={data.players} meCount />
         <p className="text-center text-muted" role="status">{data.round === 0 ? tl("waiting") : t("waitingRound")}</p>
       </div>

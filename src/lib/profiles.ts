@@ -103,14 +103,14 @@ export async function createProfile(req: Request, input: { name: string }) {
     .values({ name: input.name, avatar: AVATARS[randomInt(AVATARS.length)], recoveryHash: hashRecovery(code) })
     .returning();
   await db.insert(profileTokens).values({ tokenHash: hashToken(token), profileId: p.id });
-  return { profileToken: token, recoveryCode: code, profile: { id: p.id, name: p.name, avatar: p.avatar } };
+  return { profileToken: token, recoveryCode: code, profile: { id: p.id, name: p.name, avatar: p.avatar, verified: false } };
 }
 
 export async function getProfile(req: Request) {
   const { db, profile } = await authProfile(req);
   const rows = await db.select().from(profileLogs).where(eq(profileLogs.profileId, profile.id)).orderBy(desc(profileLogs.playedAt));
   return {
-    profile: { id: profile.id, name: profile.name, avatar: profile.avatar, createdAt: profile.createdAt },
+    profile: { id: profile.id, name: profile.name, avatar: profile.avatar, verified: profile.verified, createdAt: profile.createdAt },
     stats: computeStats(rows),
     history: rows.slice(0, 50).map(publicLog),
     retentionDays: PROFILE_RETENTION_DAYS,
@@ -120,10 +120,19 @@ export async function getProfile(req: Request) {
 export async function updateProfile(req: Request, input: { name?: string; avatar?: string }) {
   const { db, profile } = await authProfile(req);
   const set: Partial<typeof profiles.$inferInsert> = {};
-  if (input.name) set.name = input.name;
+  let unverified = false;
+  if (input.name) {
+    set.name = input.name;
+    // The badge vouches for one name. A different name drops it so a verified member cannot rename into someone else's identity. Avatar changes keep it.
+    if (profile.verified && input.name !== profile.name) {
+      set.verified = false;
+      set.verifiedAt = null;
+      unverified = true;
+    }
+  }
   if (input.avatar) set.avatar = input.avatar;
   if (Object.keys(set).length) await db.update(profiles).set(set).where(eq(profiles.id, profile.id));
-  return { ok: true };
+  return { ok: true, unverified };
 }
 
 export async function regenerateRecovery(req: Request) {
@@ -274,6 +283,7 @@ export async function adminProfiles() {
       id: profiles.id,
       name: profiles.name,
       avatar: profiles.avatar,
+      verified: profiles.verified,
       createdAt: profiles.createdAt,
       lastSeenAt: profiles.lastSeenAt,
       games: sql<number>`(select count(*)::int from profile_logs l where l.profile_id = ${profiles.id})`,
@@ -292,10 +302,36 @@ export async function adminProfile(id: string) {
   if (!p) throw new ApiError(404, "NOT_FOUND", "Not found");
   const rows = await db.select().from(profileLogs).where(eq(profileLogs.profileId, id)).orderBy(desc(profileLogs.playedAt));
   return {
-    profile: { id: p.id, name: p.name, avatar: p.avatar, createdAt: p.createdAt, lastSeenAt: p.lastSeenAt },
+    profile: { id: p.id, name: p.name, avatar: p.avatar, verified: p.verified, verifiedAt: p.verifiedAt, createdAt: p.createdAt, lastSeenAt: p.lastSeenAt },
     stats: computeStats(rows),
     logs: rows.map(publicLog),
   };
+}
+
+/** Admin verifies or unverifies a member. Idempotent. Audit line holds the profile id prefix only. */
+export async function adminSetVerified(id: string, verified: boolean) {
+  const db = await getDb();
+  if (!z.string().uuid().safeParse(id).success) throw new ApiError(404, "NOT_FOUND", "Not found");
+  const rows = await db
+    .update(profiles)
+    .set({ verified, verifiedAt: verified ? new Date() : null })
+    .where(eq(profiles.id, id))
+    .returning({ id: profiles.id });
+  if (rows.length === 0) throw new ApiError(404, "NOT_FOUND", "Not found");
+  console.info(`[audit] admin ${verified ? "verified" : "unverified"} profile ${id.slice(0, 8)} at ${new Date().toISOString()}`);
+  return { ok: true, verified };
+}
+
+/**
+ * Ids of players that show the verified sign: their profile is verified AND the name they play under
+ * is still the profile's name. A verified member who types a different name in a game gets no badge there.
+ */
+export async function verifiedPlayerIds(db: Db | Tx, rows: { id: string; name: string; profileId?: string | null }[]): Promise<Set<string>> {
+  const ids = [...new Set(rows.map((r) => r.profileId).filter((x): x is string => !!x))];
+  if (ids.length === 0) return new Set();
+  const ps = await db.select({ id: profiles.id, name: profiles.name }).from(profiles).where(and(inArray(profiles.id, ids), eq(profiles.verified, true)));
+  const byId = new Map(ps.map((p) => [p.id, p.name.toLowerCase()]));
+  return new Set(rows.filter((r) => r.profileId && byId.get(r.profileId) === r.name.toLowerCase()).map((r) => r.id));
 }
 
 export async function adminDeleteProfile(id: string) {

@@ -32,6 +32,8 @@ export const games = pgTable(
     code: varchar("code", { length: 4 }).notNull().unique(),
     storytellerTokenHash: text("storyteller_token_hash").notNull(),
     storytellerName: text("storyteller_name").notNull(),
+    /** Set when the game was created by a signed-in member; the name comes from the profile. */
+    storytellerProfileId: uuid("storyteller_profile_id").references(() => profiles.id, { onDelete: "set null" }),
     status: gameStatus("status").notNull().default("lobby"),
     phase: gamePhase("phase").notNull().default("lobby"),
     currentRound: integer("current_round").notNull().default(0),
@@ -60,6 +62,9 @@ export const profiles = pgTable("profiles", {
   name: text("name").notNull(),
   avatar: text("avatar").notNull().default("🎭"),
   recoveryHash: text("recovery_hash").notNull(),
+  /** Set by an admin to show a verified sign next to the name. Cleared when the member changes the name. */
+  verified: boolean("verified").notNull().default(false),
+  verifiedAt: tz("verified_at"),
   createdAt: tz("created_at").notNull().defaultNow(),
   lastSeenAt: tz("last_seen_at").notNull().defaultNow(),
 });

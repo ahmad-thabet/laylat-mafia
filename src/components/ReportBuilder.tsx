@@ -6,12 +6,13 @@ import { apiFetch } from "@/lib/client";
 import { useErrorText } from "@/lib/use-error";
 import { formatDateTime, formatNumber, formatPercent } from "@/lib/format";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { VerifiedBadge } from "./common";
 
 const SECTIONS = ["overview", "wins_by_team", "wins_by_role", "role_frequency", "survival", "storyteller", "trends", "game_list", "game_details"] as const;
 const METRICS = ["gamesPlayed", "winRate", "survivalRate", "avgNightOfDeath", "storytellerCount"] as const;
 type Sec = (typeof SECTIONS)[number];
 type Met = (typeof METRICS)[number];
-type Row = { id: string; name: string; avatar: string };
+type Row = { id: string; name: string; avatar: string; verified?: boolean };
 type Template = { id: string; name: string; spec: Spec };
 type Subject = { type: "players"; profileIds: string[] } | { type: "games"; codes: string[] } | { type: "range"; from: string; to: string; profileIds?: string[] };
 type Spec = { subject: Subject; sections: Sec[]; metrics: Met[] };
@@ -154,7 +155,7 @@ export function ReportBuilder() {
                 {profiles.slice(0, 40).map((p) => (
                   <label key={p.id} className={`flex min-h-10 items-center gap-1 rounded-xl px-3 ${ids.includes(p.id) ? "bg-gold/20 text-gold-soft" : "bg-navy"}`}>
                     <input type="checkbox" className="sr-only" checked={ids.includes(p.id)} onChange={(e) => setIds(e.target.checked ? [...ids, p.id].slice(0, 20) : ids.filter((x) => x !== p.id))} />
-                    <span className="emoji-font">{p.avatar}</span> <bdi>{p.name}</bdi>
+                    <span className="emoji-font">{p.avatar}</span> <bdi>{p.name}</bdi>{p.verified && <> <VerifiedBadge /></>}
                   </label>
                 ))}
               </div>

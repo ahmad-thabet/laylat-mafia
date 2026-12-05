@@ -24,6 +24,7 @@ export interface AdminRole extends RoleCard {
 export interface AdminPlayer {
   id: string;
   name: string;
+  verified: boolean;
   status: "active" | "kicked";
   alive: boolean;
   role: RoleCard | null;
@@ -59,6 +60,7 @@ export interface AdminState {
     round: number;
     winner: Winner | null;
     storytellerName: string;
+    storytellerVerified: boolean;
   };
   players: AdminPlayer[];
   kickedCount: number;
@@ -86,9 +88,10 @@ export interface MeState {
   round: number;
   playerStatus: "active" | "kicked";
   storytellerName: string;
+  storytellerVerified: boolean;
   dealtAt: string | null;
   alive: boolean;
-  players: { id: string; name: string }[];
+  players: { id: string; name: string; verified: boolean }[];
   lastWinner?: Winner | null;
   role?: RoleCard;
   silenced?: boolean;
@@ -103,7 +106,7 @@ export const roleDesc = (r: { descriptionEn: string; descriptionAr: string }, lo
 export interface ScreenState {
   status: "lobby" | "playing";
   round: number;
-  alive: { name: string }[];
+  alive: { name: string; verified: boolean }[];
   result: { deaths: string[]; silenced: string[] } | null;
   end: null | {
     winner: Winner;

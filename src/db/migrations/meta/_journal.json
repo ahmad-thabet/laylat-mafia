@@ -64,6 +64,20 @@
       "when": 1796482145382,
       "tag": "0008_exotic_midnight",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796485922838,
+      "tag": "0009_cheerful_hobgoblin",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796486537746,
+      "tag": "0010_normal_skreet",
+      "breakpoints": true
     }
   ]
 }

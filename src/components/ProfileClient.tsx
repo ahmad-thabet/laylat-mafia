@@ -5,10 +5,11 @@ import { apiFetch, clearToken, profileKey, readToken, recoveryPendingKey, writeT
 import { useErrorText } from "@/lib/use-error";
 import { EmojiPicker } from "./EmojiPicker";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { VerifiedBadge } from "./common";
 
 type Role = { key: string; nameEn: string; nameAr: string; emoji: string };
 type Data = {
-  profile: { id: string; name: string; avatar: string };
+  profile: { id: string; name: string; avatar: string; verified?: boolean };
   stats: {
     games: number;
     wins: number;
@@ -84,9 +85,9 @@ export function ProfileClient() {
     });
   const patch = (body: { name?: string; avatar?: string }) =>
     run(async () => {
-      await apiFetch("/api/profile", { method: "PATCH", token, body });
+      const r = await apiFetch<{ unverified?: boolean }>("/api/profile", { method: "PATCH", token, body });
       await load(token!);
-      setMsg(t("saved"));
+      setMsg(r.unverified ? t("savedUnverified") : t("saved"));
     });
   const regen = () =>
     run(async () => {
@@ -176,6 +177,12 @@ export function ProfileClient() {
           )}
 
           <section className="panel space-y-3">
+            {data.profile.verified && (
+              <p className="flex items-start gap-2 rounded-xl bg-navy px-3 py-2 text-sm" data-testid="profile-verified">
+                <VerifiedBadge className="mt-0.5 h-5 w-5" />
+                <span>{t("verifiedNote")}</span>
+              </p>
+            )}
             <p className="text-sm text-muted">{t("avatar")}</p>
             <EmojiPicker value={data.profile.avatar} onPick={(a) => void patch({ avatar: a })} />
             <label className="block">

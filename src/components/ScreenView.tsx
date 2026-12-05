@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import type { ScreenState } from "@/lib/types";
+import { VerifiedBadge } from "./common";
 
 const POLL_MS = 3000;
 const OVERLAY_MS = 15000;
@@ -123,7 +124,7 @@ export function ScreenView({ code }: { code: string }) {
           <h1 className="text-center text-6xl font-black text-gold-soft">{t("waiting")}</h1>
           <h2 className="text-center text-3xl text-muted">{t("lobbyPlayers")}: {state.alive.length}</h2>
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-5" data-testid="tv-alive">
-            {state.alive.map((p) => (<li key={p.name} dir="auto" className={tile}>{p.name}</li>))}
+            {state.alive.map((p) => (<li key={p.name} dir="auto" className={tile}>{p.name}{p.verified && <> <VerifiedBadge className="h-[0.8em] w-[0.8em]" /></>}</li>))}
           </ul>
         </div>
       ) : (
@@ -133,7 +134,7 @@ export function ScreenView({ code }: { code: string }) {
             <p className="text-5xl font-bold text-muted">{t("aliveCount", { n: state.alive.length })}</p>
           </header>
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-5" data-testid="tv-alive">
-            {state.alive.map((p) => (<li key={p.name} dir="auto" className={tile}>{p.name}</li>))}
+            {state.alive.map((p) => (<li key={p.name} dir="auto" className={tile}>{p.name}{p.verified && <> <VerifiedBadge className="h-[0.8em] w-[0.8em]" /></>}</li>))}
           </ul>
         </div>
       )}
