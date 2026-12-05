@@ -59,7 +59,9 @@
     "howWin": "Citizens win when no Mafia are left alive. Mafia win when there are as many Mafia as other players alive.",
     "howStoryTitle": "The Storyteller",
     "howStory": "One person does not play. They create the game, see everyone's role, read the night script aloud, and mark players eliminated. The app tracks the state and announces the winner.",
-    "help": "📖 User guide"
+    "help": "📖 User guide",
+    "hi": "Hi, {name}",
+    "signInOrPick": "Sign in or pick a profile"
   },
   "create": {
     "title": "Create a game",
@@ -285,7 +287,15 @@
     "addSpecialMafia": "Add special mafia",
     "addCard": "Add custom card",
     "plainMafiaNote": "Plain mafia replace a Boss or Silent mafia who is out.",
-    "cardInGame": "In the game: {name}"
+    "cardInGame": "In the game: {name}",
+    "summaryBar": "{players} players · {deck} of {players} cards assigned",
+    "mafiaSize": "Mafia size",
+    "mafiaRoles": "Mafia roles",
+    "succession": "Succession",
+    "rules": "Rules",
+    "chipsLabel": "Cards in this game",
+    "chipsSummary": "{on} of {total} on, {cards} cards",
+    "sectionError": "needs attention"
   },
   "end": {
     "title": "Game over",
@@ -368,7 +378,8 @@
     "joinSave": "Save my results to a profile",
     "joinAs": "Playing as {name}",
     "joinNote": "Your name and results are kept on a profile on this phone. See \"My profile\" for details.",
-    "back": "Back"
+    "back": "Back",
+    "signOut": "Sign out"
   },
   "admin": {
     "title": "Admin",

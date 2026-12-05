@@ -34,9 +34,11 @@ test("8 players on separate sessions play a full game: silence, sniper, bomber, 
   await expect(page.getByRole("heading", { name: /Mafia section/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: /Special cards section/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: /Citizens section/ })).toBeVisible();
+  await page.getByRole("button", { name: /Mafia section/ }).click();
   await page.getByRole("group", { name: "Number of mafia" }).getByRole("button", { name: "More" }).click();
   await page.getByRole("checkbox", { name: /Silent mafia/ }).check();
-  for (const e of [/🎯/, /💣/]) await page.getByRole("checkbox", { name: e }).check();
+  await page.getByRole("button", { name: /Special cards section/ }).click();
+  for (const e of [/🎯/, /💣/]) await page.getByRole("button", { name: e, exact: false }).first().click();
   await page.getByRole("button", { name: "Save roles" }).click();
   await expect(page.getByRole("button", { name: "Roles saved" })).toBeVisible();
   await page.getByRole("button", { name: "Close" }).click();

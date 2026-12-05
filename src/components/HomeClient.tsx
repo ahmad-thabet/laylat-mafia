@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { apiFetch } from "@/lib/client";
 import { isValidCode, normalizeCode } from "@/lib/game-logic";
+import { IdentityChip } from "./IdentityChip";
 
 interface Saved {
   code: string;
@@ -96,9 +97,7 @@ export function HomeClient() {
             {tc("joinGame")}
           </button>
         </form>
-        <Link href="/profile" className="btn btn-ghost w-full">
-          👤 {tp("link")}
-        </Link>
+        <IdentityChip />
         <Link href="/help" className="btn btn-ghost w-full">
           {t("help")}
         </Link>
