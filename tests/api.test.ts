@@ -94,7 +94,7 @@ describe("game lifecycle", () => {
     const roleOf = new Map<string, string>(a.players.map((p: { id: string; role: { key: string } }) => [p.id, p.role.key]));
     const tally: Record<string, number> = {};
     for (const k of roleOf.values()) tally[k] = (tally[k] ?? 0) + 1;
-    expect(tally).toEqual({ mafia: 2, detective: 1, doctor: 1, citizen: 3 });
+    expect(tally).toEqual({ boss: 1, mafia: 1, detective: 1, doctor: 1, citizen: 3 });
 
     for (const p of g.players) {
       const raw = await (await call(meRoute as Handler, g.code, { token: p.token })).text();

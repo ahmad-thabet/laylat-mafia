@@ -3,8 +3,15 @@ import { z } from "zod";
 import { getDb, schema, type Db } from "@/db";
 import { ApiError } from "./errors";
 import {
+  assignDuties,
   checkWin,
   DEFAULT_ROLES,
+  DEFAULT_SETUP,
+  deriveCounts,
+  roleGroupFor,
+  succeedMafia,
+  suggestSetup,
+  type Setup,
   deal,
   deckTotal,
   generateCode,
@@ -95,6 +102,7 @@ export async function createGame(req: Request, input: { storytellerName: string;
           .insert(games)
           .values({ code, storytellerTokenHash: hashToken(token), storytellerName: input.storytellerName })
           .returning();
+        const startCounts = deriveCounts(DEFAULT_SETUP, DEFAULT_ROLES.map((r) => ({ key: r.key, team: r.team, count: 0 }))) ?? {};
         await tx.insert(roles).values(
           DEFAULT_ROLES.map((r, i) => ({
             gameId: g.id,
@@ -106,7 +114,8 @@ export async function createGame(req: Request, input: { storytellerName: string;
             team: r.team,
             emoji: r.emoji,
             color: r.color,
-            count: 0,
+            count: startCounts[r.key] ?? 0,
+            group: roleGroupFor(r.key, r.team),
             wakesAtNight: r.nightOrder !== null,
             nightOrder: r.nightOrder,
             sortOrder: i,
@@ -230,7 +239,17 @@ export async function playerState(game: Game, player: Player, db: Db) {
         .where(and(eq(assignments.roundId, r.id), eq(assignments.playerId, player.id)))
         .limit(1);
       if (row) {
-        out.role = publicRole(row.role);
+        let shown = row.role;
+        if (row.role.team === "mafia" && player.mafiaDuty) {
+          // The card follows the duty: an heir shows the Boss or Silent mafia card.
+          const wantKey = player.mafiaDuty === "silence" ? "silent_mafia" : "boss";
+          if (shown.key !== wantKey) {
+            const [eff] = await db.select().from(roles).where(and(eq(roles.gameId, game.id), eq(roles.key, wantKey))).limit(1);
+            if (eff) shown = eff;
+          }
+        }
+        out.role = publicRole(shown);
+        out.duty = player.mafiaDuty;
         out.alive = row.alive;
         out.silenced = row.silenced && row.alive;
         if (row.role.key === "sniper") out.shotsLeft = Math.max(0, game.sniperShots - row.shotsUsed);
@@ -277,6 +296,7 @@ export async function adminState(game: Game, db: Db) {
       alive: a ? a.alive : p.alive,
       role: r ? publicRole(r) : null,
       silenced: a ? a.silenced && a.alive : false,
+      duty: a && r?.team === "mafia" ? p.mafiaDuty : null,
       shotsLeft: r?.key === "sniper" && a ? Math.max(0, game.sniperShots - a.shotsUsed) : null,
     };
   });
@@ -293,8 +313,10 @@ export async function adminState(game: Game, db: Db) {
     },
     players: playerList,
     kickedCount: kicked[0].n,
+    setup: game.setup,
     roles: roleRows.map((r) => ({
       ...publicRole(r),
+      group: r.group,
       count: r.count,
       wakesAtNight: r.wakesAtNight,
       nightOrder: r.nightOrder,
@@ -326,11 +348,34 @@ async function reload(tx: Tx, gameId: string): Promise<Game> {
   return g;
 }
 
+/** A removed duty holder (vote, kill, sniper, bomber, kick) hands the duty to a random alive plain or special mafia. */
+async function applySuccession(tx: Tx, roundId: string, gameId: string) {
+  const rows = await tx
+    .select({ p: players, a: assignments, r: roles })
+    .from(assignments)
+    .innerJoin(players, eq(players.id, assignments.playerId))
+    .innerJoin(roles, eq(roles.id, assignments.roleId))
+    .where(and(eq(assignments.roundId, roundId), eq(players.gameId, gameId)));
+  const mafia = rows
+    .filter((x) => x.r.team === "mafia")
+    .map((x) => ({
+      id: x.p.id,
+      key: x.r.key,
+      group: x.r.group,
+      alive: x.a.alive && x.p.status === "active",
+      duty: x.p.mafiaDuty,
+    }));
+  for (const [pid, duty] of succeedMafia(mafia)) {
+    await tx.update(players).set({ mafiaDuty: duty }).where(eq(players.id, pid));
+  }
+}
+
 /** Re-check win condition after any alive/kick change. */
 async function recheckWin(tx: Tx, game: Game) {
   if (game.status !== "playing") return;
   const rd = await currentRound(tx, game);
   if (!rd) return;
+  await applySuccession(tx, rd.id, game.id);
   const rows = await tx
     .select({ team: roles.team })
     .from(assignments)
@@ -369,7 +414,15 @@ async function dealRound(tx: Tx, game: Game, roundNumber: number) {
     citizen.id,
   );
   await tx.insert(assignments).values(dealt.map((d) => ({ roundId: rd.id, playerId: d.playerId, roleId: d.roleId })));
-  await tx.update(players).set({ alive: true }).where(eq(players.gameId, game.id));
+  await tx.update(players).set({ alive: true, mafiaDuty: null }).where(eq(players.gameId, game.id));
+  const roleOf = new Map(roleRows.map((r) => [r.id, r]));
+  const mafia = dealt
+    .map((d) => ({ id: d.playerId, r: roleOf.get(d.roleId)! }))
+    .filter((x) => x.r.team === "mafia")
+    .map((x) => ({ id: x.id, key: x.r.key, group: x.r.group }));
+  for (const [pid, duty] of assignDuties(mafia, game.setup)) {
+    await tx.update(players).set({ mafiaDuty: duty }).where(eq(players.id, pid));
+  }
   await tx.update(games).set({ status: "playing", phase: "night", winner: null, currentRound: roundNumber }).where(eq(games.id, game.id));
 }
 
@@ -401,6 +454,26 @@ async function endRound(tx: Tx, game: Game, winner: Winner = "none") {
   await tx.update(games).set({ status: "lobby", phase: "lobby", winner: null }).where(eq(games.id, game.id));
   await tx.update(players).set({ alive: true }).where(eq(players.gameId, game.id));
 }
+
+async function applySetup(tx: Tx, g: Game, setup: Setup) {
+  const rs = await tx.select().from(roles).where(eq(roles.gameId, g.id));
+  const counts = deriveCounts(setup, rs);
+  if (!counts) throw new ApiError(400, "MAFIA_COUNT_TOO_LOW", "The mafia count is smaller than the chosen mafia types");
+  await tx.update(games).set({ setup }).where(eq(games.id, g.id));
+  for (const r of rs) {
+    if (r.key in counts) await tx.update(roles).set({ count: counts[r.key] }).where(eq(roles.id, r.id));
+  }
+}
+
+export const setupSchema = z.object({
+  mafiaCount: z.number().int().min(1).max(MAX_PLAYERS),
+  boss: z.boolean(),
+  silent: z.boolean(),
+  specialMafia: z.boolean(),
+  cards: z.object({ detective: z.boolean(), doctor: z.boolean(), sniper: z.boolean(), bomber: z.boolean() }),
+  doctorBlocksSniper: z.boolean(),
+  sniperShots: z.number().int().min(1).max(SNIPER_SHOTS_MAX).optional(),
+});
 
 export const winnerSchema = z.enum(["mafia", "citizens", "none"]);
 
@@ -517,12 +590,16 @@ export const adminActions = {
     mutate(req, code, async (tx, g) => {
       if (g.status !== "lobby") throw new ApiError(409, "ROUND_RUNNING", "Roles can only change between rounds");
       const n = (await activePlayers(tx, g.id)).length;
-      const deck = suggestDeck(n);
-      const rs = await tx.select().from(roles).where(eq(roles.gameId, g.id));
-      for (const r of rs) {
-        const count = r.key !== "citizen" && r.key in deck ? deck[r.key as keyof typeof deck] : 0;
-        await tx.update(roles).set({ count }).where(eq(roles.id, r.id));
-      }
+      await applySetup(tx, g, { ...suggestSetup(n), doctorBlocksSniper: g.setup.doctorBlocksSniper });
+    }),
+
+  /** Three-section setup: mafia count and types, special cards, sniper options. Lobby only. */
+  putSetup: (req: Request, code: string, input: Setup & { sniperShots?: number }) =>
+    mutate(req, code, async (tx, g) => {
+      if (g.status !== "lobby") throw new ApiError(409, "ROUND_RUNNING", "Roles can only change between rounds");
+      const { sniperShots, ...setup } = input;
+      await applySetup(tx, g, setup);
+      if (sniperShots !== undefined) await tx.update(games).set({ sniperShots }).where(eq(games.id, g.id));
     }),
 
   putRoles: (req: Request, code: string, input: RolesInput) =>
@@ -568,6 +645,7 @@ export const adminActions = {
           count: r.id && byId.get(r.id)?.key === "citizen" ? 0 : r.count,
           wakesAtNight: r.wakesAtNight,
           nightOrder: r.wakesAtNight ? r.nightOrder : null,
+          group: roleGroupFor(r.id && byId.get(r.id) ? byId.get(r.id)!.key : "custom", r.team),
           sortOrder: i,
         };
         if (r.id && byId.has(r.id)) {

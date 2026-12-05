@@ -15,6 +15,7 @@ export interface RoleCard {
 }
 
 export interface AdminRole extends RoleCard {
+  group: "mafia_boss" | "mafia_silent" | "mafia_plain" | "mafia_special" | "special" | "citizen";
   count: number;
   wakesAtNight: boolean;
   nightOrder: number | null;
@@ -27,6 +28,7 @@ export interface AdminPlayer {
   alive: boolean;
   role: RoleCard | null;
   silenced: boolean;
+  duty: "kill" | "silence" | "both" | null;
   shotsLeft: number | null;
 }
 
@@ -42,6 +44,7 @@ export interface AdminState {
   };
   players: AdminPlayer[];
   kickedCount: number;
+  setup: import("./game-logic").Setup;
   roles: AdminRole[];
   deckTotal: number;
   citizens: number;
@@ -66,6 +69,7 @@ export interface MeState {
   lastWinner?: Winner | null;
   role?: RoleCard;
   silenced?: boolean;
+  duty?: "kill" | "silence" | "both" | null;
   shotsLeft?: number;
 }
 

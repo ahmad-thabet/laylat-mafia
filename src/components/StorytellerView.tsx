@@ -177,13 +177,15 @@ function Lobby({
 function scriptSteps(data: AdminState, phase: "night" | "day", t: ReturnType<typeof useTranslations>, locale: string) {
   if (phase === "day") return [t("dayAnnounce"), t("dayDiscuss"), t("dayVote"), t("dayDone")];
   const present = new Set(data.players.map((p) => p.role?.id).filter(Boolean));
-  const mafiaPresent = data.roles.some((r) => ["mafia", "boss"].includes(r.key) && present.has(r.id));
+  const mafiaPresent = data.roles.some((r) => r.team === "mafia" && present.has(r.id));
+  const silentDuty = data.players.some((p) => p.alive && (p.duty === "silence" || p.duty === "both"));
   const waking = data.roles
     .filter((r) => r.wakesAtNight && present.has(r.id) && !(r.key === "mafia"))
     .sort((a, b) => (a.nightOrder ?? 99) - (b.nightOrder ?? 99));
   const std = (k: string) => ["mafia", "silent_mafia", "detective", "doctor", "sniper"].includes(k);
   const steps = [t("everyoneClose")];
   if (mafiaPresent) steps.push(t("mafiaWake"), t("mafiaSleep"));
+  if (silentDuty && !waking.some((r) => r.key === "silent_mafia")) steps.push(t("silent_mafiaWake"), t("silent_mafiaSleep"));
   for (const r of waking) {
     const name = roleName(r, locale);
     steps.push(std(r.key) ? t(`${r.key}Wake`) : t("wake", { role: name }));
@@ -360,6 +362,7 @@ function Dashboard({ data, act, ask }: { data: AdminState; act: Act; ask: Ask })
                     {p.name}
                   </p>
                   {p.silenced && <p className="text-xs text-amber-300">🤐 {t("silencedBadge")}</p>}
+                  {p.duty && p.alive && <p className="text-xs text-red-300">{p.duty === "kill" ? "🔪" : p.duty === "silence" ? "🤐" : "🔪🤐"} {t(`duty_${p.duty}`)}</p>}
                   {p.role?.key === "sniper" && p.shotsLeft !== null && <p className="text-xs text-muted">🎯 {t("shotsLeft", { count: p.shotsLeft })}</p>}
                   {p.role && <p className="text-xs" style={{ color: p.role.team === "mafia" ? "#ff8a7a" : "#9be3b0" }}>{roleName(p.role as RoleCard, locale)}</p>}
                 </div>
