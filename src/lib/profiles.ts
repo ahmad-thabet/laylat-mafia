@@ -10,11 +10,20 @@ const { profiles, profileTokens, profileLogs, players, assignments, roles, games
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 import { AVATARS } from "./avatars";
+import { validateEmoji } from "./emoji";
 export { AVATARS };
 export const PROFILE_RETENTION_DAYS = 365;
 
 export const profileNameSchema = z.string().trim().min(1).max(24);
-export const avatarSchema = z.string().refine((a) => AVATARS.includes(a), "Unknown avatar");
+// v0.14: any single valid emoji, normalized; legacy stored values are never touched (validated only on edit).
+export const avatarSchema = z.string().transform((a, ctx) => {
+  const r = validateEmoji(a);
+  if (!r.ok) {
+    ctx.addIssue({ code: "custom", message: `invalid_emoji:${r.error}` });
+    return z.NEVER;
+  }
+  return r.emoji;
+});
 
 // ---------- recovery code ----------
 const ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ"; // no 0/1/I/L/O/U

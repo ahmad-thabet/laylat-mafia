@@ -162,7 +162,10 @@ describe("profiles, logs and stats", () => {
     expect((await api(restorePost as Any, { method: "POST", body: { code: pr.recoveryCode } })).status).toBe(404);
     expect((await api(profilePatch as Any, { method: "PATCH", token: pr.profileToken, body: { name: "Renamed", avatar: "🦊" } })).status).toBe(200);
     expect((await json(await api(profileGet as Any, { token: pr.profileToken }))).profile.name).toBe("Renamed");
-    expect((await api(profilePatch as Any, { method: "PATCH", token: pr.profileToken, body: { avatar: "💩" } })).status).toBe(400);
+    expect((await api(profilePatch as Any, { method: "PATCH", token: pr.profileToken, body: { avatar: "💩" } })).status).toBe(200); // v0.14: any single emoji is valid
+    const badAvatar = await api(profilePatch as Any, { method: "PATCH", token: pr.profileToken, body: { avatar: "😀😀" } });
+    expect(badAvatar.status).toBe(400);
+    expect((await json(badAvatar)).error.code).toBe("INVALID_EMOJI");
     expect((await api(profileDelete as Any, { method: "DELETE", token: ok.profileToken })).status).toBe(200);
     expect((await api(profileGet as Any, { token: pr.profileToken })).status).toBe(401);
   });
