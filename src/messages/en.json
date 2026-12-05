@@ -61,7 +61,8 @@
     "howStory": "One person does not play. They create the game, see everyone's role, read the night script aloud, and mark players eliminated. The app tracks the state and announces the winner.",
     "help": "📖 User guide",
     "hi": "Hi, {name}",
-    "signInOrPick": "Sign in or pick a profile"
+    "signInOrPick": "Sign in or pick a profile",
+    "tvScreen": "📺 TV screen"
   },
   "create": {
     "title": "Create a game",
@@ -597,7 +598,8 @@
           "New screen code makes the old code stop working. The screen code expires with the game."
         ]
       }
-    ]
+    ],
+    "imageAlt": "Screenshot"
   },
   "screen": {
     "title": "TV screen",
@@ -642,5 +644,57 @@
     "reason_disruptive": "Disruptive behavior",
     "reason_other": "Other (with note)",
     "reportTitle": "Removals by reason"
+  },
+  "reports": {
+    "title": "Reports",
+    "step1": "Choose subject",
+    "step2": "Choose sections",
+    "step3": "Preview",
+    "subjectPlayers": "Players",
+    "subjectGames": "Games",
+    "subjectRange": "Date range",
+    "from": "From",
+    "to": "To",
+    "filterPlayers": "Only these players (optional)",
+    "next": "Next",
+    "backStep": "Back",
+    "run": "Run report",
+    "running": "Running...",
+    "narrow": "The selection is too wide. Narrow it and try again.",
+    "noGames": "No games match",
+    "widen": "Try a wider range or more players.",
+    "sec_overview": "Overview",
+    "sec_wins_by_team": "Wins by team",
+    "sec_wins_by_role": "Wins by role",
+    "sec_role_frequency": "Role frequency",
+    "sec_survival": "Survival",
+    "sec_storyteller": "Storyteller",
+    "sec_trends": "Trends",
+    "sec_game_list": "Game list",
+    "sec_game_details": "Game details",
+    "met_gamesPlayed": "Games played",
+    "met_winRate": "Win rate",
+    "met_survivalRate": "Survival rate",
+    "met_avgNightOfDeath": "Average night of death",
+    "met_storytellerCount": "Storyteller count",
+    "saveTemplate": "Save as template",
+    "templateName": "Template name",
+    "templates": "Saved templates",
+    "saved": "Saved",
+    "rename": "Rename",
+    "newName": "New name",
+    "runThis": "Run",
+    "confirmDeleteTemplate": "Delete this template? Games and profiles are not touched.",
+    "nameTaken": "That name is already taken",
+    "csv": "Download CSV",
+    "print": "Print",
+    "lowSample": "Low sample (under 5 games)",
+    "playersSubject": "{n} players selected",
+    "gamesSubject": "Enter game codes, separated by spaces",
+    "codesPlaceholder": "ABCD EFGH",
+    "max20": "Up to 20 players",
+    "max50": "Up to 50 codes",
+    "rangeNote": "At most 366 days",
+    "emptyTemplates": "No saved templates"
   }
 }

@@ -230,3 +230,19 @@ export const removals = pgTable(
   },
   (t) => [index("removals_game_idx").on(t.gameId, t.createdAt)],
 );
+
+/** v0.17: saved report templates. Stores the spec only, never results. Additive; rollback is dropping the table. */
+export const reportTemplates = pgTable(
+  "report_templates",
+  {
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+    /** Single admin credential today; kept for a future multi-admin model. */
+    ownerAdminId: text("owner_admin_id").notNull().default("owner"),
+    name: text("name").notNull(),
+    spec: jsonb("spec").$type<unknown>().notNull(),
+    specVersion: integer("spec_version").notNull().default(1),
+    createdAt: tz("created_at").notNull().defaultNow(),
+    updatedAt: tz("updated_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("report_templates_name_uq").on(t.ownerAdminId, sql`lower(${t.name})`)],
+);

@@ -8,7 +8,11 @@ const SIZES = [
 for (const locale of ["en", "ar"] as const) {
   test(`v0.16 reports in ${locale}: game and player report panels`, async ({ page }) => {
     const rtl = locale === "ar";
-    await page.request.post("/api/profile", { data: { name: "Report Pat" } });
+    for (let i = 0; i < 8; i++) {
+      // Retry past the profile-create rate limit (earlier specs may have used the window).
+      if ((await page.request.post("/api/profile", { data: { name: "Report Pat" } })).ok()) break;
+      await page.waitForTimeout(10_000);
+    }
     await page.request.post("/api/games", { data: { storytellerName: "Host", locale } });
     expect((await page.request.post("/api/owner/login", { data: { password: "e2e-admin-pw" } })).status()).toBe(200);
 

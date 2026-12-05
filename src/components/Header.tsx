@@ -37,9 +37,20 @@ export const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "";
 export function ThemeToggle() {
   const t = useTranslations("common");
   const [theme, setTheme] = useState<"light" | "dark">("dark");
+  const locale = useLocale();
+  // The stored choice wins on every mount and every language switch (the language switch re-renders <html>, which can drop the attribute the inline script set).
   useEffect(() => {
-    setTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark");
-  }, []);
+    let stored: string | null = null;
+    try {
+      stored = localStorage.getItem("mafia:theme");
+    } catch {
+      /* storage unavailable */
+    }
+    const cur = stored === "light" || stored === "dark" ? stored : document.documentElement.dataset.theme === "light" ? "light" : "dark";
+    document.documentElement.dataset.theme = cur;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", cur === "light" ? "#f5f1e6" : "#070b16");
+    setTheme(cur);
+  }, [locale]);
   const toggle = () => {
     const next = theme === "light" ? "dark" : "light";
     setTheme(next);

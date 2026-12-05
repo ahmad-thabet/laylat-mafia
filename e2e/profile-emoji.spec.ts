@@ -2,14 +2,19 @@ import { expect, test, type Page } from "@playwright/test";
 
 async function withProfile(page: Page, locale: string): Promise<void> {
   await page.goto(`/${locale}/profile`);
-  const tok = await page.evaluate(async () => {
-    const r = await fetch("/api/profile", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: "Emoji Tester" }),
+  // The profile-create rate limit (20 per minute per IP) can be hit by earlier specs: retry until the window rolls over.
+  let tok = "";
+  for (let i = 0; i < 8 && !tok; i++) {
+    tok = await page.evaluate(async () => {
+      const r = await fetch("/api/profile", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: "Emoji Tester" }),
+      });
+      return r.ok ? ((await r.json()).profileToken as string) : "";
     });
-    return (await r.json()).profileToken as string;
-  });
+    if (!tok) await page.waitForTimeout(10_000);
+  }
   await page.evaluate((t) => localStorage.setItem("mafia:profile", t), tok);
   await page.reload();
   await expect(page.getByRole("group", { name: locale === "ar" ? "وجوه" : "Faces" })).toBeVisible();

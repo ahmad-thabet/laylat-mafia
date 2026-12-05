@@ -194,7 +194,8 @@ test("v0.8: help page opens from the home page (AR with annotated screenshots, E
   await expect(page).toHaveURL(/\/ar\/help$/);
   await expect(page.getByRole("heading", { name: "دليل الاستخدام", level: 1 })).toBeVisible();
   const imgs = page.locator("main img, img[alt]").filter({ hasNot: page.locator("svg") });
-  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(12);
+  await expect(page.getByRole("heading", { level: 3 })).toHaveCount(12);
+  await page.locator("#step-1-header").click();
   const first = page.getByRole("img", { name: /البداية/ });
   await first.scrollIntoViewIfNeeded();
   await expect.poll(async () => first.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(300);
@@ -203,6 +204,7 @@ test("v0.8: help page opens from the home page (AR with annotated screenshots, E
   await expect(page.getByRole("heading", { name: "User guide", level: 1 })).toBeVisible();
   const enImgs = page.locator('img[src^="/help/en/"]');
   await expect(enImgs).toHaveCount(12);
+  await page.locator("#step-1-header").click();
   const enFirst = enImgs.first();
   await enFirst.scrollIntoViewIfNeeded();
   await expect.poll(async () => enFirst.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(300);

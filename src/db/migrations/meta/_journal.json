@@ -57,6 +57,13 @@
       "when": 1796481177392,
       "tag": "0007_cloudy_jamie_braddock",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796482145382,
+      "tag": "0008_exotic_midnight",
+      "breakpoints": true
     }
   ]
 }
