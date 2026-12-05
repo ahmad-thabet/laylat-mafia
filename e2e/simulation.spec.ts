@@ -185,6 +185,8 @@ test("8 players on separate sessions play a full game: silence, sniper, bomber, 
   await owner.goto("/en/admin");
   await owner.getByLabel("Admin password").fill("e2e-admin-pw");
   await owner.getByRole("button", { name: "Sign in" }).click();
+  await owner.locator("nav button[aria-expanded]").click();
+  await owner.getByRole("button", { name: "Players" }).click();
   await expect(owner.getByRole("heading", { name: "Players" })).toBeVisible();
   await owner.locator("li", { hasText: "Ann" }).first().getByRole("button", { name: "Open" }).click();
   await owner.getByRole("button", { name: "Issue new recovery code" }).click();

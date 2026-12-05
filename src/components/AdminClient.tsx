@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { apiFetch } from "@/lib/client";
 import { useErrorText } from "@/lib/use-error";
+import { formatDate, formatDateTime, formatNumber, formatPercent } from "@/lib/format";
 import { ConfirmDialog } from "./ConfirmDialog";
 
 type Role = { key: string; nameEn: string; nameAr: string; emoji: string };
@@ -15,11 +16,11 @@ type Detail = {
   logs: { id: string; gameCode: string; round: number; role: Role; team: string; won: boolean; survived: boolean; playedAt: string }[];
 };
 
-const fmt = (iso: string, locale: string) => new Date(iso).toLocaleString(locale === "ar" ? "ar" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
 
 export function AdminClient() {
   const t = useTranslations("admin");
   const tr = useTranslations("removal");
+  const fmt = (iso: string, l: string) => formatDateTime(iso, l);
   const locale = useLocale();
   const errText = useErrorText();
   const [state, setState] = useState<"loading" | "disabled" | "out" | "in">("loading");
@@ -30,6 +31,10 @@ export function AdminClient() {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [newCode, setNewCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [section, setSection] = useState<"overview" | "players" | "games">("overview");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [confirm, setConfirm] = useState<{ message: string; run: () => void } | null>(null);
 
   const load = useCallback(async () => {
@@ -103,13 +108,53 @@ export function AdminClient() {
       },
     });
   const roleName = (r: Role) => (locale === "ar" ? r.nameAr : r.nameEn);
+  const statusLabel = (k: string) => (["lobby", "playing", "ended"].includes(k) ? t(`status_${k}` as "status_lobby") : k);
+  const Code = ({ c }: { c: string }) => (
+    <bdi dir="ltr" className="inline-block font-mono font-bold" style={{ unicodeBidi: "isolate" }}>
+      {c}
+    </bdi>
+  );
+  const needle = q.trim().toLowerCase();
+  const shownRows = rows.filter((r) => !needle || r.name.toLowerCase().includes(needle));
+  const shownGames = gamesList.filter(
+    (g) => (statusFilter === "all" || g.status === statusFilter) && (!needle || g.code.toLowerCase().includes(needle) || g.storyteller.toLowerCase().includes(needle)),
+  );
+  const pick = (sec: typeof section) => {
+    setSection(sec);
+    setQ("");
+    setStatusFilter("all");
+    setMenuOpen(false);
+  };
 
   if (state === "loading") return <div className="skeleton h-40" aria-busy="true" />;
   if (state === "disabled") return <p className="panel py-4 text-muted">{t("disabled")}</p>;
 
+  const navItems: [typeof section, string, string][] = [
+    ["overview", "▦", t("summary")],
+    ["players", "☺", t("profiles")],
+    ["games", "♠", t("games")],
+  ];
+  const filterBar = (withStatus: boolean) => (
+    <div className="mb-3 flex flex-wrap items-center gap-2" role="search">
+      <input className="field min-w-0 flex-1 md:max-w-xs" dir="auto" aria-label={t("search")} placeholder={t("search")} value={q} onChange={(e) => setQ(e.target.value)} />
+      {withStatus && (
+        <select className="field w-auto" aria-label={t("status")} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <option value="all">{t("allStatuses")}</option>
+          {["lobby", "playing", "ended"].map((k) => (
+            <option key={k} value={k}>
+              {statusLabel(k)}
+            </option>
+          ))}
+        </select>
+      )}
+    </div>
+  );
+  const th = "sticky top-0 z-10 bg-ink px-3 py-2 text-start text-xs font-semibold text-muted";
+  const td = "px-3 py-2 text-start align-middle";
+
   return (
-    <div className="space-y-5 py-4">
-      <div className="flex items-center justify-between">
+    <div className="py-4">
+      <div className="mb-4 flex items-center justify-between gap-2">
         <h1 className="text-2xl font-black text-gold-soft">{t("title")}</h1>
         {state === "in" && (
           <div className="flex gap-2">
@@ -123,13 +168,13 @@ export function AdminClient() {
         )}
       </div>
       {error && (
-        <p role="alert" className="text-red-400">
+        <p role="alert" className="mb-3 text-red-400">
           {error}
         </p>
       )}
 
       {state === "out" && (
-        <form onSubmit={login} className="panel space-y-3">
+        <form onSubmit={login} className="panel mx-auto max-w-md space-y-3">
           <label className="block">
             <span className="mb-1 block text-sm text-muted">{t("passwordLabel")}</span>
             <input className="field" type="password" dir="ltr" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
@@ -140,106 +185,197 @@ export function AdminClient() {
         </form>
       )}
 
-      {state === "in" && summary && !detail && (
-        <>
-          <section className="panel">
-            <div className="grid grid-cols-4 text-center">
-              {[
-                [t("profiles"), summary.profiles],
-                [t("games"), summary.games],
-                [t("logs"), summary.logs],
-                [t("overallWin"), `${summary.overall.winRate}%`],
-              ].map(([l, v]) => (
-                <div key={String(l)}>
-                  <p className="text-xl font-black text-gold-soft">{v}</p>
-                  <p className="text-[11px] leading-tight text-muted">{l}</p>
-                </div>
-              ))}
+      {state === "in" && summary && (
+        <div className="gap-6 md:grid md:grid-cols-[3.5rem_minmax(0,1fr)] lg:grid-cols-[15rem_minmax(0,1fr)]" data-testid="admin-shell">
+          <nav aria-label={t("title")} className="mb-4 md:mb-0">
+            <div className="md:hidden">
+              <button type="button" className="btn btn-ghost w-full justify-between" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)}>
+                <span>{navItems.find((n) => n[0] === section)?.[2]}</span>
+                <span aria-hidden>☰</span>
+              </button>
             </div>
-            <p className="mt-3 text-xs text-muted" dir="ltr">
-              {t("byStatus")}: {Object.entries(summary.gamesByStatus).map(([k, v]) => `${k} ${v}`).join(", ") || "-"}
-            </p>
-          </section>
-
-          {summary.removalsByReason && Object.keys(summary.removalsByReason).length > 0 && (
-            <section className="panel space-y-1">
-              <h2 className="font-bold">{tr("reportTitle")}</h2>
-              <ul className="text-sm">
-                {Object.entries(summary.removalsByReason).map(([k, v]) => (
-                  <li key={k}>{tr(`reason_${k}` as "reason_other")}: {v}</li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          <section className="panel space-y-2">
-            <h2 className="font-bold">{t("profiles")}</h2>
-            {rows.length === 0 && <p className="text-sm text-muted">{t("none")}</p>}
-            <ul className="space-y-2 text-sm">
-              {rows.map((r) => (
-                <li key={r.id} className="flex items-center justify-between gap-2 rounded-xl bg-navy px-3 py-2">
-                  <span className="min-w-0">
-                    <span className="block truncate font-semibold">
-                      <span className="emoji-font">{r.avatar}</span> {r.name}
-                    </span>
-                    <span className="block text-xs text-muted">
-                      {r.wins}/{r.games} · {fmt(r.lastSeenAt, locale)}
-                    </span>
-                  </span>
-                  <span className="flex gap-2">
-                    <button type="button" className="btn btn-ghost min-h-10 px-3 text-xs" onClick={() => void open(r.id)}>
-                      {t("open")}
-                    </button>
-                    <button type="button" className="btn btn-danger min-h-10 px-3 text-xs" onClick={() => delProfile(r.id)}>
-                      {t("delete")}
-                    </button>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section className="panel space-y-2">
-            <h2 className="font-bold">{t("games")}</h2>
-            {gamesList.length === 0 && <p className="text-sm text-muted">{t("none")}</p>}
-            <ul className="space-y-2 text-sm">
-              {gamesList.map((g) => (
-                <li key={g.code} className="flex items-center justify-between gap-2 rounded-xl bg-navy px-3 py-2">
-                  <span>
-                    <span dir="ltr" className="font-mono font-bold">
-                      {g.code}
-                    </span>{" "}
-                    <span className="text-xs text-muted">
-                      {g.status} · {t("round")} {g.round} · {g.players} {t("players")}
-                    </span>
-                    <span className="block text-xs text-muted">
-                      {g.storyteller} · {fmt(g.lastActivityAt, locale)}
-                    </span>
-                  </span>
-                  <button type="button" className="btn btn-danger min-h-10 px-3 text-xs" onClick={() => delGame(g.code)}>
-                    {t("delete")}
+            <ul className={`${menuOpen ? "mt-2 flex" : "hidden"} flex-col gap-1 md:sticky md:top-4 md:mt-0 md:flex`}>
+              {navItems.map(([key, icon, label]) => (
+                <li key={key}>
+                  <button
+                    type="button"
+                    aria-current={section === key ? "page" : undefined}
+                    title={label}
+                    onClick={() => pick(key)}
+                    className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-start font-semibold md:justify-center lg:justify-start ${section === key ? "bg-gold/20 text-gold-soft" : "text-muted hover:bg-navy"}`}
+                  >
+                    <span aria-hidden className="w-5 text-center">{icon}</span>
+                    <span className="md:sr-only lg:not-sr-only">{label}</span>
                   </button>
                 </li>
               ))}
             </ul>
-          </section>
-        </>
+          </nav>
+
+          <div className="min-w-0 space-y-4">
+            {section === "overview" && (
+              <>
+                <section className="panel">
+                  <div className="grid grid-cols-2 gap-3 text-center md:grid-cols-4">
+                    {[
+                      [t("profiles"), formatNumber(summary.profiles, locale)],
+                      [t("games"), formatNumber(summary.games, locale)],
+                      [t("logs"), formatNumber(summary.logs, locale)],
+                      [t("overallWin"), formatPercent(summary.overall.winRate, locale)],
+                    ].map(([l, v]) => (
+                      <div key={String(l)}>
+                        <p className="text-2xl font-black text-gold-soft">{v}</p>
+                        <p className="text-xs leading-tight text-muted">{l}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-3 text-xs text-muted">
+                    {t("byStatus")}: {Object.entries(summary.gamesByStatus).map(([k, v]) => `${statusLabel(k)} ${formatNumber(v, locale)}`).join("، ") || "-"}
+                  </p>
+                </section>
+                {summary.removalsByReason && Object.keys(summary.removalsByReason).length > 0 && (
+                  <section className="panel space-y-1">
+                    <h2 className="font-bold">{tr("reportTitle")}</h2>
+                    <ul className="text-sm">
+                      {Object.entries(summary.removalsByReason).map(([k, v]) => (
+                        <li key={k}>
+                          {tr(`reason_${k}` as "reason_other")}: {formatNumber(v, locale)}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+              </>
+            )}
+
+            {section === "players" && (
+              <section className="panel">
+                <h2 className="mb-3 font-bold">{t("profiles")}</h2>
+                {filterBar(false)}
+                {shownRows.length === 0 && <p className="text-sm text-muted">{t("none")}</p>}
+                <div className="hidden max-h-[70vh] overflow-auto md:block">
+                  <table className="w-full border-collapse text-sm">
+                    <thead>
+                      <tr>
+                        <th className={th}>{t("name")}</th>
+                        <th className={th}>{t("wins")}</th>
+                        <th className={th}>{t("lastSeen")}</th>
+                        <th className={th}><span className="sr-only">{t("open")}</span></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {shownRows.map((r) => (
+                        <tr key={r.id} className="border-t border-line">
+                          <td className={td}>
+                            <span className="emoji-font">{r.avatar}</span> <bdi>{r.name}</bdi>
+                          </td>
+                          <td className={td}>{formatNumber(r.wins, locale)}/{formatNumber(r.games, locale)}</td>
+                          <td className={td}>{fmt(r.lastSeenAt, locale)}</td>
+                          <td className={`${td} whitespace-nowrap`}>
+                            <button type="button" className="btn btn-ghost min-h-10 px-3 text-xs" onClick={() => void open(r.id)}>{t("open")}</button>{" "}
+                            <button type="button" className="btn btn-danger min-h-10 px-3 text-xs" onClick={() => delProfile(r.id)}>{t("delete")}</button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <ul className="space-y-2 text-sm md:hidden">
+                  {shownRows.map((r) => (
+                    <li key={r.id} className="flex items-center justify-between gap-2 rounded-xl bg-navy px-3 py-2">
+                      <span className="min-w-0">
+                        <span className="block truncate font-semibold">
+                          <span className="emoji-font">{r.avatar}</span> <bdi>{r.name}</bdi>
+                        </span>
+                        <span className="block text-xs text-muted">
+                          {formatNumber(r.wins, locale)}/{formatNumber(r.games, locale)} · {fmt(r.lastSeenAt, locale)}
+                        </span>
+                      </span>
+                      <span className="flex gap-2">
+                        <button type="button" className="btn btn-ghost min-h-10 px-3 text-xs" onClick={() => void open(r.id)}>{t("open")}</button>
+                        <button type="button" className="btn btn-danger min-h-10 px-3 text-xs" onClick={() => delProfile(r.id)}>{t("delete")}</button>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {section === "games" && (
+              <section className="panel">
+                <h2 className="mb-3 font-bold">{t("games")}</h2>
+                {filterBar(true)}
+                {shownGames.length === 0 && <p className="text-sm text-muted">{t("none")}</p>}
+                <div className="hidden max-h-[70vh] overflow-auto md:block">
+                  <table className="w-full border-collapse text-sm">
+                    <thead>
+                      <tr>
+                        <th className={th}>{t("code")}</th>
+                        <th className={th}>{t("status")}</th>
+                        <th className={th}>{t("round")}</th>
+                        <th className={th}>{t("players")}</th>
+                        <th className={th}>{t("storyteller")}</th>
+                        <th className={th}>{t("activity")}</th>
+                        <th className={th}><span className="sr-only">{t("delete")}</span></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {shownGames.map((g) => (
+                        <tr key={g.code} className="border-t border-line">
+                          <td className={td}><Code c={g.code} /></td>
+                          <td className={td}>{statusLabel(g.status)}</td>
+                          <td className={td}>{formatNumber(g.round, locale)}</td>
+                          <td className={td}>{formatNumber(g.players, locale)}</td>
+                          <td className={td}><bdi>{g.storyteller}</bdi></td>
+                          <td className={td}>{fmt(g.lastActivityAt, locale)}</td>
+                          <td className={td}>
+                            <button type="button" className="btn btn-danger min-h-10 px-3 text-xs" onClick={() => delGame(g.code)}>{t("delete")}</button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <ul className="space-y-2 text-sm md:hidden">
+                  {shownGames.map((g) => (
+                    <li key={g.code} className="flex items-center justify-between gap-2 rounded-xl bg-navy px-3 py-2">
+                      <span>
+                        <span className="block">
+                          {t("gameWord")} <Code c={g.code} /> · {formatDate(g.lastActivityAt, locale)} · {t("storyteller")}: <bdi>{g.storyteller}</bdi>
+                        </span>
+                        <span className="block text-xs text-muted">
+                          {statusLabel(g.status)} · {t("round")} {formatNumber(g.round, locale)} · {formatNumber(g.players, locale)} {t("players")}
+                        </span>
+                      </span>
+                      <button type="button" className="btn btn-danger min-h-10 px-3 text-xs" onClick={() => delGame(g.code)}>{t("delete")}</button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
+        </div>
       )}
 
       {state === "in" && detail && (
-        <>
-          <button type="button" className="btn btn-ghost" onClick={() => { setDetail(null); setNewCode(null); }}>
+        <aside
+          role="dialog"
+          aria-label={detail.profile.name}
+          className="fixed inset-y-0 end-0 z-40 w-full overflow-y-auto border-s border-line bg-ink p-4 shadow-2xl lg:w-[30rem]"
+          data-testid="admin-panel"
+        >
+          <button type="button" className="btn btn-ghost mb-3" onClick={() => { setDetail(null); setNewCode(null); }}>
             {t("back")}
           </button>
           <section className="panel space-y-2">
             <h2 className="text-lg font-bold">
-              <span className="emoji-font">{detail.profile.avatar}</span> {detail.profile.name}
+              <span className="emoji-font">{detail.profile.avatar}</span> <bdi>{detail.profile.name}</bdi>
             </h2>
             <p className="text-xs text-muted">
               {t("created")}: {fmt(detail.profile.createdAt, locale)} · {t("lastSeen")}: {fmt(detail.profile.lastSeenAt, locale)}
             </p>
             <p>
-              {detail.stats.wins}/{detail.stats.games} ({detail.stats.winRate}%)
+              {formatNumber(detail.stats.wins, locale)}/{formatNumber(detail.stats.games, locale)} ({formatPercent(detail.stats.winRate, locale)})
             </p>
             <ul className="space-y-1 text-sm">
               {detail.stats.byRole.map((r) => (
@@ -267,15 +403,15 @@ export function AdminClient() {
               {t("delete")}
             </button>
           </section>
-          <section className="panel space-y-2">
+          <section className="panel mt-4 space-y-2">
             <h2 className="font-bold">{t("logs")}</h2>
             <ul className="space-y-2 text-sm">
               {detail.logs.map((l) => (
                 <li key={l.id} className="flex justify-between gap-2 rounded-xl bg-navy px-3 py-2">
                   <span>
                     {l.role.emoji} {roleName(l.role)}
-                    <span className="block text-xs text-muted" dir="ltr">
-                      {l.gameCode} #{l.round} · {fmt(l.playedAt, locale)}
+                    <span className="block text-xs text-muted">
+                      <Code c={l.gameCode} /> #{formatNumber(l.round, locale)} · {fmt(l.playedAt, locale)}
                     </span>
                   </span>
                   <span className={l.won ? "text-green-300" : "text-red-300"}>{l.won ? "✓" : "✗"}</span>
@@ -283,7 +419,7 @@ export function AdminClient() {
               ))}
             </ul>
           </section>
-        </>
+        </aside>
       )}
 
       {confirm && (

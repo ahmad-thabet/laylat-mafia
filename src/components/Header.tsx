@@ -96,10 +96,10 @@ export function VersionFooter() {
   );
 }
 
-export function Header() {
+export function Header({ wide = false }: { wide?: boolean }) {
   const t = useTranslations("app");
   return (
-    <header className="mx-auto flex w-full max-w-md items-center justify-between gap-3 px-4 py-3">
+    <header className={`mx-auto flex w-full ${wide ? "max-w-[1280px]" : "max-w-md"} items-center justify-between gap-3 px-4 py-3`}>
       <Link href="/" className="flex min-h-12 items-center gap-2 text-lg font-extrabold text-gold-soft">
         <span aria-hidden>♠</span>
         {t("title")}
@@ -112,11 +112,11 @@ export function Header() {
   );
 }
 
-export function Shell({ children }: { children: React.ReactNode }) {
+export function Shell({ children, wide = false }: { children: React.ReactNode; wide?: boolean }) {
   return (
     <>
-      <Header />
-      <main className="mx-auto w-full max-w-md px-4 pb-28">{children}</main>
+      <Header wide={wide} />
+      <main className={`mx-auto w-full ${wide ? "max-w-[1280px]" : "max-w-md"} px-4 pb-28`}>{children}</main>
     </>
   );
 }

@@ -137,12 +137,14 @@ test("profile is created on join, logs a won round, shows stats, restores by cod
   await page.goto("/en/admin");
   await page.getByLabel("Admin password").fill("wrong");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByText(/wrong password/i)).toBeVisible();
   await page.getByLabel("Admin password").fill("e2e-admin-pw");
   await page.getByRole("button", { name: "Sign in" }).click();
+  await page.locator("nav button[aria-expanded]").click();
+  await page.getByRole("button", { name: "Players" }).click();
   await expect(page.getByRole("heading", { name: "Players" })).toBeVisible();
-  await expect(page.getByText("Ann", { exact: false }).first()).toBeVisible();
-  await page.getByRole("button", { name: "Open" }).first().click();
+  await expect(page.locator("li", { hasText: "Ann" }).first()).toBeVisible();
+  await page.locator("li", { hasText: "Ann" }).first().getByRole("button", { name: "Open" }).click();
   await expect(page.getByText("Logged rounds")).toBeVisible();
 });
 
