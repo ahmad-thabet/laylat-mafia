@@ -189,7 +189,7 @@ test("v0.8: help page opens from the home page (AR with annotated screenshots, E
   await expect(page).toHaveURL(/\/ar\/help$/);
   await expect(page.getByRole("heading", { name: "دليل الاستخدام", level: 1 })).toBeVisible();
   const imgs = page.locator("main img, img[alt]").filter({ hasNot: page.locator("svg") });
-  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(11);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(12);
   const first = page.getByRole("img", { name: /البداية/ });
   await first.scrollIntoViewIfNeeded();
   await expect.poll(async () => first.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(300);
@@ -197,7 +197,7 @@ test("v0.8: help page opens from the home page (AR with annotated screenshots, E
   await page.goto("/en/help");
   await expect(page.getByRole("heading", { name: "User guide", level: 1 })).toBeVisible();
   const enImgs = page.locator('img[src^="/help/en/"]');
-  await expect(enImgs).toHaveCount(11);
+  await expect(enImgs).toHaveCount(12);
   const enFirst = enImgs.first();
   await enFirst.scrollIntoViewIfNeeded();
   await expect.poll(async () => enFirst.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(300);
@@ -252,4 +252,44 @@ test("v0.11: Arabic wake-order editor and night log (RTL, 375px)", async ({ brow
   await expect(page.getByTestId("night-log")).toBeVisible();
   await expect(page.getByRole("button", { name: "تثبيت" })).toBeDisabled();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+});
+
+test("v0.12: TV screen at 1920x1080 opens with the screen code and shows only names (AR, RTL)", async ({ browser, page }) => {
+  test.setTimeout(90_000);
+  await page.goto("/ar/create");
+  await page.getByLabel("اسمك (الراوي)").fill("Host");
+  await page.getByRole("button", { name: "إنشاء اللعبة" }).click();
+  await expect(page).toHaveURL(/\/ar\/g\/[A-Z2-9]{4}$/);
+  const gameUrl = page.url();
+  const long = "عبد الرحمن بن محمد الأنصاري الكبير";
+  for (const n of [long, "ليلى", "عمر"]) {
+    const ctx = await browser.newContext({ viewport: { width: 375, height: 760 } });
+    const p = await ctx.newPage();
+    await p.goto(gameUrl);
+    await p.getByLabel("اسمك").fill(n.slice(0, 24));
+    await p.getByRole("button", { name: "انضمام", exact: true }).click();
+  }
+  await expect(page.getByRole("list").first()).toContainText("عمر", { timeout: 15_000 });
+  await page.getByTestId("screen-panel").locator("summary").click();
+  const code = (await page.getByTestId("screen-code").innerText()).trim();
+  const tvCtx = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+  const tv = await tvCtx.newPage();
+  // the entry page opens the screen from the code
+  await tv.goto("/ar/screen");
+  await tv.getByLabel("رمز الشاشة").fill(code);
+  await tv.getByRole("button", { name: "فتح" }).click();
+  await expect(tv).toHaveURL(new RegExp(`/ar/screen/${code}$`));
+  await expect(tv.getByTestId("tv-alive").locator("li")).toHaveCount(3, { timeout: 15_000 });
+  await expect(tv.locator("html")).toHaveAttribute("dir", "rtl");
+  // no horizontal overflow, long names stay inside their tiles
+  const over = await tv.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  expect(over).toBe(false);
+  await tv.screenshot({ path: "test-results/tv-ar-lobby-1920.png" });
+  // regenerate: the old code stops working
+  await page.getByRole("button", { name: "رمز شاشة جديد" }).click();
+  await page.getByRole("button", { name: "تأكيد" }).click();
+  await expect(page.getByTestId("screen-code")).not.toHaveText(code, { timeout: 15_000 });
+  await expect(tv.getByRole("alert")).toBeVisible({ timeout: 15_000 });
+  const res = await tv.request.get(`/api/screen/${code}`);
+  expect(res.status()).toBe(404);
 });

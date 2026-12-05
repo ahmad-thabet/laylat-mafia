@@ -99,7 +99,7 @@ export function ScreenView({ code }: { code: string }) {
   if (!state) return <main className="grid min-h-dvh place-items-center text-3xl text-muted">{tc("loading")}</main>;
 
   const winText = state.end?.winner === "mafia" ? t("winMafia") : state.end?.winner === "citizens" ? t("winCitizens") : t("winNone");
-  const tile = "rounded-2xl border border-line bg-panel px-6 py-5 text-center text-4xl font-bold leading-snug break-words";
+  const tile = "grid place-items-center rounded-2xl border border-line bg-panel px-6 py-5 text-center text-4xl font-bold leading-snug break-words";
 
   return (
     <main className="min-h-dvh p-10" data-testid="tv">
