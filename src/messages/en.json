@@ -448,10 +448,10 @@
         "title": "5. The Storyteller dashboard",
         "text": "After the start the Storyteller sees everyone's role and runs the round.",
         "points": [
+          "The night log: one card per wake group, in order. Pick a target for each acting player, or Skip.",
           "The script: read it aloud step by step and press Next step.",
-          "Switch to day or night.",
-          "Special actions: the Sniper shoots, the Silent mafia silences a player.",
-          "Each mafia player shows who does the killing and who does the silencing. When one of them is out, a random plain mafia takes the duty.",
+          "Switch to day or night. The day locks the last committed night.",
+          "Each mafia player shows who does the killing and who does the silencing. When one of them is out, a random alive mafia takes the duty.",
           "Switch a player to Eliminated when they are out. When the Suicide bomber goes, the app asks who he takes with him.",
           "When the round ends the app announces the winner. New round redeals roles without rejoining."
         ]
@@ -464,6 +464,7 @@
           "An Alive or Eliminated badge shows at the top.",
           "If a Boss or Silent mafia is out, a plain mafia takes the duty: the card changes at once and a banner says Your role changed.",
           "If you are silenced, a message shows for that round.",
+          "Players see nothing about the night until the Storyteller speaks.",
           "Keep screen on stops the phone from sleeping during play."
         ]
       },
@@ -502,6 +503,16 @@
           "Open My profile on the new phone.",
           "Type the recovery code.",
           "Press Restore and your results come back."
+        ]
+      },
+      {
+        "title": "11. Night order, log and commit",
+        "text": "The Storyteller sets who wakes when, logs what each role did, then commits the night.",
+        "points": [
+          "Wake order: move a group up or down. Roles in one group wake together (Wake with next). Groups with nobody alive are hidden.",
+          "Log: one entry per acting player. The Boss picks the victim, the Silent mafia picks who to silence, the Doctor protects, the Sniper shoots, the Detective checks. Entries can be changed until the commit.",
+          "Commit: the app resolves the night in this order: protect, kill, silence, sniper, detective. Only you see the result, including the detective answer and any save.",
+          "Undo commit restores the state before it, until the day starts."
         ]
       }
     ]

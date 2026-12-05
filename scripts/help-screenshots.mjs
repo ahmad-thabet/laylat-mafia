@@ -1,4 +1,4 @@
-// Regenerates public/help/{ar,en}/1..8.png: annotated 375px screenshots for the help page.
+// Regenerates public/help/{ar,en}/1..11.png: annotated 375px screenshots for the help page.
 // Usage: start the app (DATABASE_URL=pglite:memory pnpm start -p 3100), then
 //   node scripts/help-screenshots.mjs http://localhost:3100 [ar|en]
 import { chromium, devices } from "@playwright/test";
@@ -25,7 +25,8 @@ const LABELS = {
     2: ["رمز اللعبة", "امسح للانضمام", "اللاعبون", "الأدوار"],
     3: ["اسمك", "انضم", "حفظ نتائجي"],
     4: ["قسم المافيا", "عدد المافيا", "قسم البطاقات الخاصة", "قسم المواطنين", "حفظ"],
-    5: ["إجراءات خاصة", "النص", "إدارة الجولة"],
+    5: ["سجل الليل", "النص", "إدارة الجولة"],
+    11: ["ترتيب الاستيقاظ", "تثبيت"],
     6: ["اضغط للكشف", "الحالة"],
     7: ["الاسم", "الإحصائيات", "السجل"],
     8: ["رمز الاستعادة", "نسخ الرمز", "حفظته"],
@@ -37,7 +38,8 @@ const LABELS = {
     2: ["Game code", "Scan to join", "Players", "Roles"],
     3: ["Your name", "Join", "Save results"],
     4: ["Mafia section", "Number of mafia", "Special cards section", "Citizens section", "Save"],
-    5: ["Special actions", "Script", "Round controls"],
+    5: ["Night log", "Script", "Round controls"],
+    11: ["Wake order", "Commit"],
     6: ["Tap to reveal", "Status"],
     7: ["Name", "Stats", "History"],
     8: ["Recovery code", "Copy", "I saved it"],
@@ -182,15 +184,27 @@ for (const L of ["ar", "en"]) {
   await host.getByRole("button", { name: m.lobby.startRound }).click();
   await host.waitForTimeout(2500);
 
-  // 5 dashboard
+  // 5 dashboard: night log, script, round controls
   await host.evaluate(() => window.scrollTo(0, 0));
-  await host.getByRole("region", { name: m.dash.special }).evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await host.setViewportSize({ width: 375, height: 1500 });
+  await host.waitForTimeout(500);
+  await host.getByTestId("night-log").evaluate((el) => el.scrollIntoView({ block: "start" }));
   await host.evaluate(() => window.scrollBy(0, -50));
   await snap(host, 5, [
-    [host.getByRole("region", { name: m.dash.special }), 0],
+    [host.getByTestId("night-log"), 0],
     [host.getByRole("region", { name: m.dash.script }), 1],
     [host.locator("nav"), 2],
   ], true);
+
+  // 11 wake order editor, open, next to the commit button
+  await host.getByTestId("wake-order").locator("summary").click();
+  await host.waitForTimeout(400);
+  await host.getByTestId("wake-order").evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await host.evaluate(() => window.scrollBy(0, -40));
+  await snap(host, 11, [
+    [host.getByTestId("wake-order"), 0],
+  ], true);
+  await host.setViewportSize({ width: 375, height: 1100 });
 
   // 6 player card (a player who is not the sniper)
   const p6 = players[1];
