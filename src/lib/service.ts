@@ -22,6 +22,8 @@ import {
   deal,
   deckTotal,
   generateCode,
+  generateScreenCode,
+  isValidScreenCode,
   isValidCode,
   MAX_PLAYERS,
   MAX_ROLES,
@@ -57,7 +59,7 @@ async function findGame(db: Db | Tx, rawCode: string): Promise<Game> {
 async function bump(tx: Tx, gameId: string, set: Partial<typeof games.$inferInsert> = {}) {
   const [g] = await tx
     .update(games)
-    .set({ ...set, version: sql`${games.version} + 1`, updatedAt: new Date(), lastActivityAt: new Date() })
+    .set({ ...set, version: sql`${games.version} + 1`, screenVersion: sql`${games.screenVersion} + 1`, updatedAt: new Date(), lastActivityAt: new Date() })
     .where(eq(games.id, gameId))
     .returning();
   return g;
@@ -107,7 +109,7 @@ export async function createGame(req: Request, input: { storytellerName: string;
       await db.transaction(async (tx) => {
         const [g] = await tx
           .insert(games)
-          .values({ code, storytellerTokenHash: hashToken(token), storytellerName: input.storytellerName })
+          .values({ code, screenCode: generateScreenCode(), storytellerTokenHash: hashToken(token), storytellerName: input.storytellerName })
           .returning();
         const startCounts = deriveCounts(DEFAULT_SETUP, DEFAULT_ROLES.map((r) => ({ key: r.key, team: r.team, count: 0 }))) ?? {};
         await tx.insert(roles).values(
@@ -323,6 +325,7 @@ export async function adminState(game: Game, db: Db) {
     players: playerList,
     kickedCount: kicked[0].n,
     setup: game.setup,
+    screenCode: game.screenCode,
     night,
     ...wake,
     roles: roleRows.map((r) => ({
@@ -488,6 +491,70 @@ export const setupSchema = z.object({
 });
 
 
+
+// ---------- v0.12: TV screen, reveal ----------
+
+const screenBuckets = new Map<string, { win: number; hits: number }>();
+/** Best-effort per-code limiter (in memory, per instance). The CDN and ETag/304 do the real work. */
+function screenLimit(code: string, limit = 600) {
+  const win = Math.floor(Date.now() / 60000);
+  const b = screenBuckets.get(code);
+  if (!b || b.win !== win) {
+    if (screenBuckets.size > 500) screenBuckets.clear();
+    screenBuckets.set(code, { win, hits: 1 });
+    return;
+  }
+  b.hits += 1;
+  if (b.hits > limit) throw new ApiError(429, "RATE_LIMITED", "Too many requests, slow down");
+}
+
+/**
+ * Public whitelist view for the TV. Only names, the round number, a revealed result and, at the end,
+ * the winner and every role. Pending entries, unrevealed results and saves never appear.
+ * A wrong code and an ended game are the same 404.
+ */
+export async function screenState(rawCode: string) {
+  const code = rawCode.trim().toUpperCase();
+  const notFound = new ApiError(404, "SCREEN_NOT_FOUND", "Screen not found");
+  if (!isValidScreenCode(code)) throw notFound;
+  screenLimit(code);
+  const db = await getDb();
+  const [g] = await db.select().from(games).where(eq(games.screenCode, code)).limit(1);
+  if (!g || g.status === "ended") throw notFound;
+  const roster = await activePlayers(db, g.id);
+  const base = { etag: `W/"${g.version}-${g.screenVersion}"`, status: g.status as "lobby" | "playing", round: g.currentRound };
+  const rd = g.status === "playing" ? await currentRound(db, g) : null;
+  if (!rd) {
+    return { ...base, alive: roster.map((p) => ({ name: p.name })), result: null, end: null };
+  }
+  const night = await latestNight(db, rd.id);
+  const ps = await roundPlayers(db, g, rd.id);
+  const pending = night?.state === "committed";
+  const before = pending ? new Map((night!.undo as { assignments: { id: string; alive: boolean }[] }).assignments.map((a) => [a.id, a.alive])) : null;
+  const aliveNow = (p: RoundPlayer) => (before ? (before.get(p.id) ?? p.alive) : p.alive);
+  const alive = ps.filter(aliveNow).map((p) => ({ name: p.name }));
+  let result: { deaths: string[]; silenced: string[] } | null = null;
+  if (night?.state === "revealed" && night.result) {
+    const r = (night.result as { result: ReturnType<typeof resolveNight> }).result;
+    const nm = (id: string) => ps.find((p) => p.id === id)?.name ?? "";
+    result = { deaths: r.deaths.map((d) => nm(d.id)), silenced: r.silenced.map((id) => nm(id)) };
+  }
+  let end: null | { winner: Winner; roles: { name: string; nameEn: string; nameAr: string; emoji: string; team: "mafia" | "citizens"; alive: boolean }[] } = null;
+  if (g.winner && !pending) {
+    const rows = await db
+      .select({ p: players, r: roles, a: assignments })
+      .from(assignments)
+      .innerJoin(players, eq(players.id, assignments.playerId))
+      .innerJoin(roles, eq(roles.id, assignments.roleId))
+      .where(and(eq(assignments.roundId, rd.id), eq(players.status, "active")));
+    end = {
+      winner: g.winner,
+      roles: rows.map((x) => ({ name: x.p.name, nameEn: x.r.nameEn, nameAr: x.r.nameAr, emoji: x.r.emoji, team: x.r.team, alive: x.a.alive })),
+    };
+  }
+  return { ...base, alive: end ? [] : alive, result: end ? null : result, end };
+}
+
 // ---------- night log, commit, undo (v0.11) ----------
 
 type NightRow = typeof nightRounds.$inferSelect;
@@ -588,7 +655,7 @@ async function nightView(db: Db | Tx, game: Game, rd: typeof rounds.$inferSelect
     complete: slots.every((s) => s.logged),
     lastProtect: prev.map((x) => ({ actorId: x.a.actorPlayerId, targetId: x.a.targetPlayerId })),
     result,
-    canUndo: night.state === "committed" && game.phase !== "day",
+    canUndo: night.state === "committed",
   };
 }
 
@@ -725,6 +792,33 @@ const nightActions_ = {
         .set({ state: "committed", committedAt: new Date(), result: { result }, undo: snapshot })
         .where(eq(nightRounds.id, night.id));
       await recheckWin(tx, g);
+    }),
+
+  /** Announces the committed night on the TV. After this the night is locked (no undo). */
+  reveal: (req: Request, code: string) =>
+    mutate(req, code, async (tx, g) => {
+      if (g.status !== "playing") throw new ApiError(409, "NO_ACTIVE_ROUND", "No round is running");
+      const rd = await currentRound(tx, g);
+      const night = rd ? await latestNight(tx, rd.id) : null;
+      if (!night || night.state !== "committed") throw new ApiError(409, "NOTHING_TO_REVEAL", "Commit the night before showing the result");
+      await tx.update(nightRounds).set({ state: "revealed", revealedAt: new Date() }).where(eq(nightRounds.id, night.id));
+      await tx.update(games).set({ revealedRound: night.number }).where(eq(games.id, g.id));
+    }),
+
+  /** New screen code. The old one stops working. */
+  regenerateScreen: (req: Request, code: string) =>
+    mutate(req, code, async (tx, g) => {
+      for (let i = 0; i < 10; i++) {
+        try {
+          await tx.execute(sql`savepoint sc`);
+          await tx.update(games).set({ screenCode: generateScreenCode() }).where(eq(games.id, g.id));
+          await tx.execute(sql`release savepoint sc`);
+          return;
+        } catch {
+          await tx.execute(sql`rollback to savepoint sc`);
+        }
+      }
+      throw new ApiError(503, "CODE_GENERATION_FAILED", "Could not allocate a screen code");
     }),
 
   /** Restores the state before the commit. Only until the result is announced. */

@@ -63,6 +63,7 @@ export interface AdminState {
   players: AdminPlayer[];
   kickedCount: number;
   setup: import("./game-logic").Setup;
+  screenCode: string | null;
   wakeOrder: string[][];
   wakeGroups: string[][];
   night: NightState | null;
@@ -97,3 +98,14 @@ export interface MeState {
 export const roleName = (r: { nameEn: string; nameAr: string }, locale: string) => (locale === "ar" ? r.nameAr : r.nameEn);
 export const roleDesc = (r: { descriptionEn: string; descriptionAr: string }, locale: string) =>
   locale === "ar" ? r.descriptionAr : r.descriptionEn;
+
+export interface ScreenState {
+  status: "lobby" | "playing";
+  round: number;
+  alive: { name: string }[];
+  result: { deaths: string[]; silenced: string[] } | null;
+  end: null | {
+    winner: Winner;
+    roles: { name: string; nameEn: string; nameAr: string; emoji: string; team: Team; alive: boolean }[];
+  };
+}

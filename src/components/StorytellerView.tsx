@@ -10,6 +10,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { CodeBig, QRPanel } from "./QRPanel";
 import { OfflineBanner, PlayerList } from "./common";
 import { RoleManager } from "./RoleManager";
+import { ScreenPanel } from "./ScreenPanel";
 import { NightPanel, WakeOrderEditor, wakeLabel } from "./NightPanel";
 
 type Confirm = { message: string; danger?: boolean; run: () => void } | null;
@@ -163,6 +164,7 @@ function Lobby({
           {t("manageRoles")}
         </button>
       </section>
+      <ScreenPanel data={data} act={act} ask={ask} />
       <WakeOrderEditor data={data} act={act} />
       <p className="text-center text-sm text-muted">{n < MIN_PLAYERS_HARD ? t("needMore") : t("hint")}</p>
       <button type="button" className="btn btn-gold w-full text-lg" disabled={n < MIN_PLAYERS_HARD || starting} onClick={onStart}>
@@ -302,8 +304,9 @@ function Dashboard({ data, act, ask }: { data: AdminState; act: Act; ask: Ask })
         </section>
       )}
 
-      {!winner && phase === "night" && <NightPanel data={data} act={act} ask={ask} />}
+      {(phase === "night" || (!!winner && data.night?.state === "committed")) && <NightPanel data={data} act={act} ask={ask} />}
       {!winner && (phase === "night" || phase === "day") && <WakeOrderEditor data={data} act={act} />}
+      <ScreenPanel data={data} act={act} ask={ask} />
 
       {!winner && steps.length > 0 && (
         <section className="panel" aria-label={t("script")}>

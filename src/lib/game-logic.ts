@@ -454,3 +454,17 @@ export function normalizeWakeOrder(saved: WakeGroup[], roles: WakeRoleInfo[]): W
 export function activeWakeGroups(order: WakeGroup[], alivePresent: Set<string>): WakeGroup[] {
   return order.map((g) => g.filter((k) => alivePresent.has(k))).filter((g) => g.length > 0);
 }
+
+// ---------- v0.12: TV screen ----------
+
+export const SCREEN_CODE_LENGTH = 6;
+
+export function generateScreenCode(): string {
+  let out = "";
+  for (let i = 0; i < SCREEN_CODE_LENGTH; i++) out += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
+  return out;
+}
+
+export function isValidScreenCode(code: string): boolean {
+  return code.length === SCREEN_CODE_LENGTH && [...code].every((c) => CODE_ALPHABET.includes(c));
+}
