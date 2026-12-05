@@ -146,3 +146,5 @@ MIT
 - v0.18.2: security fixes: no known dependency vulnerabilities, CSV exports are safe against spreadsheet formula injection, the site sends strict security headers, and probing game codes is rate limited.
 
 - v0.18.3: security hardening: CI runs with a read-only token.
+
+- v0.18.4: security hardening: CI actions are pinned to exact commits and kept updated by Dependabot.
