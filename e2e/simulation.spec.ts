@@ -74,28 +74,35 @@ test("8 players on separate sessions play a full game: silence, sniper, bomber, 
   const bomber = by("💣")[0];
   const citizen = by("citizen")[0] ?? NAMES.find((n) => !["👑", "🔪", "🤐", "🎯", "💣", "🕵️", "🩺"].includes(roleOf.get(n)!))!;
 
-  // Night script walks through the new steps
-  await expect(page.getByText("Silent mafia, wake up")).toBeVisible();
+  // Night script: mafia wake together, then the sniper
+  await expect(page.getByText(/Mafia, wake up/)).toBeVisible();
   await expect(page.getByText("Sniper, wake up")).toBeVisible();
 
-  // Silent mafia silences a citizen: that phone shows it, the others do not
-  await page.getByRole("button", { name: /Silence a player/ }).click();
-  const dlg = page.getByRole("dialog", { name: "Silence a player" });
-  await dlg.locator("select").selectOption({ label: citizen });
-  await dlg.getByRole("button", { name: "Confirm" }).click();
+  // Night log: one entry per acting player, then commit
+  const log = page.getByTestId("night-log");
+  await expect(page.getByRole("button", { name: "Commit" })).toBeDisabled();
+  await log.getByLabel(/^Kill /).selectOption("skip");
+  await log.getByLabel(/^Silence /).selectOption({ label: citizen });
+  await log.getByLabel(/^Protect /).selectOption("skip");
+  await log.getByLabel(/^Shoot /).selectOption({ label: mafia1 });
+  await log.getByLabel(/^Check /).selectOption({ label: mafia2 });
+  await expect(page.getByRole("button", { name: "Commit" })).toBeEnabled();
+  await page.getByRole("button", { name: "Commit" }).click();
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await expect(page.getByTestId("night-result")).toContainText("is silenced for the day");
+  await expect(page.getByTestId("night-result")).toContainText(`${mafia1} was shot`);
+  await expect(page.getByTestId("night-result")).toContainText("Mafia");
   await expect(phones.get(citizen)!.getByText("You are silenced this round")).toBeVisible({ timeout: 15_000 });
   await expect(phones.get(sniper)!.getByText("You are silenced this round")).toHaveCount(0);
+  // The players learn nothing about the night result beyond their own card
+  await expect(phones.get(sniper)!.getByText("checked")).toHaveCount(0);
 
-  // Day, then night again: the silence is cleared
-  await page.getByRole("button", { name: "Switch to day" }).click();
-  await page.getByRole("button", { name: "Switch to night" }).click();
-  await expect(phones.get(citizen)!.getByText("You are silenced this round")).toHaveCount(0, { timeout: 15_000 });
-
-  // Sniper hits a Mafia member: stays in the game, shots run out
-  await page.getByRole("button", { name: /Sniper shoots/ }).click();
-  const sd = page.getByRole("dialog", { name: "Sniper shoots" });
-  await sd.locator("select").nth(1).selectOption({ label: mafia1 });
-  await sd.getByRole("button", { name: "Shoot" }).click();
+  // Undo restores everyone, then commit again
+  await page.getByRole("button", { name: "Undo commit" }).click();
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await expect(rows.filter({ hasText: mafia1 }).getByRole("switch")).toHaveAttribute("aria-checked", "true", { timeout: 15_000 });
+  await page.getByRole("button", { name: "Commit" }).click();
+  await page.getByRole("button", { name: "Confirm" }).click();
   await expect(rows.filter({ hasText: mafia1 }).getByRole("switch")).toHaveAttribute("aria-checked", "false", { timeout: 15_000 });
   await expect(rows.filter({ hasText: sniper }).getByRole("switch")).toHaveAttribute("aria-checked", "true");
   await expect(page.getByRole("button", { name: /Sniper shoots/ })).toBeDisabled();
@@ -103,6 +110,13 @@ test("8 players on separate sessions play a full game: silence, sniper, bomber, 
   // Succession: the plain mafia takes over the killing and sees the changed card
   await expect(phones.get(mafia2)!.getByText(/Your role changed/)).toBeVisible({ timeout: 15_000 });
   await expect(phones.get(mafia2)!.getByText("You do the killing for the Mafia.")).toBeVisible();
+
+  // Day locks the result; the next night clears the silence
+  await page.getByRole("button", { name: "Switch to day" }).click();
+  await expect(page.getByRole("button", { name: "Switch to night" })).toBeVisible();
+  await page.getByRole("button", { name: "Switch to night" }).click();
+  await expect(phones.get(citizen)!.getByText("You are silenced this round")).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByTestId("night-log")).toContainText("Night log 2");
 
   // Bomber is voted out and takes the Silent mafia with him
   await rows.filter({ hasText: bomber }).getByRole("switch").click();

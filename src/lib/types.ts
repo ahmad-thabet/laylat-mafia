@@ -32,6 +32,24 @@ export interface AdminPlayer {
   shotsLeft: number | null;
 }
 
+export type NightSlotName = "kill" | "silence" | "protect" | "check" | "shoot";
+export interface NightState {
+  id: string;
+  number: number;
+  state: "open" | "committed" | "revealed";
+  slots: { slot: NightSlotName; actorId: string; actorName: string; roleKey: string; logged: boolean; targetId: string | null; targetName: string; skipped: boolean }[];
+  complete: boolean;
+  lastProtect: { actorId: string; targetId: string | null }[];
+  canUndo: boolean;
+  result: null | {
+    deaths: { id: string; name: string; cause: "kill" | "shot" | "miss" }[];
+    silenced: { id: string; name: string }[];
+    saved: { id: string; name: string }[];
+    shots: { sniperId: string; targetId: string; sniperName: string; targetName: string; outcome: "hit" | "miss" | "blocked" }[];
+    detective: { actorId: string; targetId: string; actorName: string; targetName: string; isMafia: boolean }[];
+  };
+}
+
 export interface AdminState {
   version: number;
   game: {
@@ -45,6 +63,9 @@ export interface AdminState {
   players: AdminPlayer[];
   kickedCount: number;
   setup: import("./game-logic").Setup;
+  wakeOrder: string[][];
+  wakeGroups: string[][];
+  night: NightState | null;
   roles: AdminRole[];
   deckTotal: number;
   citizens: number;

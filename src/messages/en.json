@@ -215,7 +215,7 @@
   "script": {
     "everyoneClose": "Everyone, close your eyes.",
     "wake": "{role}, wake up and do your action.",
-    "mafiaWake": "Mafia, wake up. The one who does the killing silently chooses a victim.",
+    "mafiaWake": "Mafia, wake up. The ones with a duty act silently: the killer picks the victim and the silencer picks who to silence.",
     "detectiveWake": "Detective, wake up and check one player.",
     "doctorWake": "Doctor, wake up and protect one player.",
     "sleep": "{role}, close your eyes.",
