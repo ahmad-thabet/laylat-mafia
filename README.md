@@ -80,6 +80,7 @@ Local development without a database: set `DATABASE_URL=pglite:memory` (or `pgli
 | `NEXT_PUBLIC_APP_URL` | Base URL for join links and QR codes. Falls back to `window.location.origin` |
 | `CRON_SECRET` | Protects `/api/cron/cleanup` (Vercel Cron sends it as a Bearer token) |
 | `ADMIN_PASSWORD` | Turns on the owner admin panel at `/en/admin` or `/ar/admin`. Unset means the panel is off |
+| `ADMIN_SESSION_SECRET` | Optional: signs the admin session cookie instead of `ADMIN_PASSWORD`. Setting or changing it invalidates active admin sessions |
 
 ### Scripts
 
@@ -148,3 +149,5 @@ MIT
 - v0.18.3: security hardening: CI runs with a read-only token.
 
 - v0.18.4: security hardening: CI actions are pinned to exact commits and kept updated by Dependabot.
+
+- v0.18.5: security hardening: the admin session cookie can be signed with a dedicated `ADMIN_SESSION_SECRET` instead of the admin password.
