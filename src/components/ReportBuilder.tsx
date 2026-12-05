@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { apiFetch } from "@/lib/client";
 import { useErrorText } from "@/lib/use-error";
 import { formatDateTime, formatNumber, formatPercent } from "@/lib/format";
+import { csvCell } from "@/lib/csv";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { VerifiedBadge } from "./common";
 
@@ -94,10 +95,7 @@ export function ReportBuilder() {
   const pct = (r: number | null | undefined) => (r === null || r === undefined ? "—" : formatPercent(Math.round(r * 100), locale));
   const rateText = (r: Rate) => (r.games ? `${formatNumber(r.wins, locale)}/${formatNumber(r.games, locale)} (${pct(r.winRate)})` : "—");
 
-  const csvValue = (v: unknown): string => {
-    const s = v === null || v === undefined ? "" : String(v);
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
+  const csvValue = csvCell;
   const downloadCsv = () => {
     if (!result) return;
     const blocks: string[] = [];

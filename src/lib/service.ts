@@ -147,7 +147,9 @@ export async function createGame(req: Request, input: { storytellerName?: string
   throw new ApiError(503, "CODE_GENERATION_FAILED", "Could not allocate a game code");
 }
 
-export async function publicInfo(rawCode: string) {
+export async function publicInfo(rawCode: string, req?: Request) {
+  // Game codes are short, so the lookup is limited per IP to make guessing live games slow.
+  if (req) await rateLimit(req, "game-info", 120);
   const db = await getDb();
   const code = normalizeCode(rawCode);
   if (!isValidCode(code)) return { exists: false as const };
@@ -525,6 +527,20 @@ export const setupSchema = z.object({
 
 const screenBuckets = new Map<string, { win: number; hits: number }>();
 /** Best-effort per-code limiter (in memory, per instance). The CDN and ETag/304 do the real work. */
+const missBuckets = new Map<string, { win: number; hits: number }>();
+/** Best-effort per-IP limit on wrong screen codes (guessing). Counts misses only, so real TVs are never affected. */
+function missLimit(ip: string, limit = 30) {
+  const win = Math.floor(Date.now() / 60000);
+  const b = missBuckets.get(ip);
+  if (!b || b.win !== win) {
+    if (missBuckets.size > 2000) missBuckets.clear();
+    missBuckets.set(ip, { win, hits: 1 });
+    return;
+  }
+  b.hits += 1;
+  if (b.hits > limit) throw new ApiError(429, "RATE_LIMITED", "Too many requests, slow down");
+}
+
 function screenLimit(code: string, limit = 600) {
   const win = Math.floor(Date.now() / 60000);
   const b = screenBuckets.get(code);
@@ -542,14 +558,19 @@ function screenLimit(code: string, limit = 600) {
  * the winner and every role. Pending entries, unrevealed results and saves never appear.
  * A wrong code and an ended game are the same 404.
  */
-export async function screenState(rawCode: string) {
+export async function screenState(rawCode: string, req?: Request) {
   const code = rawCode.trim().toUpperCase();
   const notFound = new ApiError(404, "SCREEN_NOT_FOUND", "Screen not found");
-  if (!isValidScreenCode(code)) throw notFound;
+  const ip = req ? (req.headers.get("x-forwarded-for") ?? "local").split(",")[0].trim() || "local" : null;
+  const miss = () => {
+    if (ip) missLimit(ip);
+    return notFound;
+  };
+  if (!isValidScreenCode(code)) throw miss();
   screenLimit(code);
   const db = await getDb();
   const [g] = await db.select().from(games).where(eq(games.screenCode, code)).limit(1);
-  if (!g || g.status === "ended") throw notFound;
+  if (!g || g.status === "ended") throw miss();
   const roster = await activePlayers(db, g.id);
   const vSet = await verifiedPlayerIds(db, roster);
   const base = { etag: `W/"${g.version}-${g.screenVersion}"`, status: g.status as "lobby" | "playing", round: g.currentRound };
