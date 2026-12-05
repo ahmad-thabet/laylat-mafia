@@ -47,7 +47,11 @@ export const games = pgTable(
     updatedAt: tz("updated_at").notNull().defaultNow(),
     lastActivityAt: tz("last_activity_at").notNull().defaultNow(),
   },
-  (t) => [index("games_code_idx").on(t.code), index("games_activity_idx").on(t.lastActivityAt)],
+  (t) => [
+    index("games_code_idx").on(t.code),
+    index("games_activity_idx").on(t.lastActivityAt),
+    index("games_created_idx").on(t.createdAt),
+  ],
 );
 
 /** Anonymous per-phone profile. No email, phone or IP. Deleted by the player or the owner at any time. */
@@ -110,10 +114,14 @@ export const players = pgTable(
     alive: boolean("alive").notNull().default(true),
     locale: localeEnum("locale").notNull().default("en"),
     mafiaDuty: text("mafia_duty").$type<MafiaDuty>(),
+    /** Snapshot of the profile's name and emoji at join time, so reports still show them after a profile is deleted. Nullable; older rows may be empty. */
+    snapshotName: text("snapshot_name"),
+    snapshotEmoji: text("snapshot_emoji"),
     joinedAt: tz("joined_at").notNull().defaultNow(),
   },
   (t) => [
     index("players_game_idx").on(t.gameId),
+    index("players_profile_idx").on(t.profileId),
     uniqueIndex("players_game_name_uq").on(t.gameId, sql`lower(${t.name})`),
   ],
 );

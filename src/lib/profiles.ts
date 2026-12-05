@@ -150,11 +150,15 @@ export async function deleteProfile(req: Request) {
   return { ok: true };
 }
 
-/** Verified profile id for a join request, or null. A bad token never blocks joining. */
-export async function profileIdForJoin(db: Db | Tx, token: string | undefined | null): Promise<string | null> {
+/** Verified profile snapshot for a join request, or null. A bad token never blocks joining. */
+export async function profileSnapshotForJoin(
+  db: Db | Tx,
+  token: string | undefined | null,
+): Promise<{ id: string; name: string; avatar: string } | null> {
   if (!token) return null;
   try {
-    return (await profileFromToken(db, token)).id;
+    const p = await profileFromToken(db, token);
+    return { id: p.id, name: p.name, avatar: p.avatar };
   } catch {
     return null;
   }

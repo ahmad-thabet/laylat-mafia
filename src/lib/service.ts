@@ -36,7 +36,7 @@ import {
 } from "./game-logic";
 import { bearer, generateToken, hashToken, verifyToken } from "./tokens";
 import { rateLimit } from "./rate-limit";
-import { clearRoundLog, logRound, profileIdForJoin } from "./profiles";
+import { clearRoundLog, logRound, profileSnapshotForJoin } from "./profiles";
 
 const { removals, games, players, roles, rounds, assignments, nightRounds, nightActions } = schema;
 
@@ -176,9 +176,18 @@ export async function joinGame(req: Request, rawCode: string, input: { name: str
     if (existing.some((p) => p.name.toLowerCase() === input.name.toLowerCase())) {
       throw new ApiError(409, "NAME_TAKEN", "That name is already taken");
     }
+    const prof = await profileSnapshotForJoin(tx, input.profileToken);
     const [p] = await tx
       .insert(players)
-      .values({ gameId: g.id, name: input.name, tokenHash: hashToken(token), locale: input.locale, profileId: await profileIdForJoin(tx, input.profileToken) })
+      .values({
+        gameId: g.id,
+        name: input.name,
+        tokenHash: hashToken(token),
+        locale: input.locale,
+        profileId: prof?.id ?? null,
+        snapshotName: prof?.name ?? null,
+        snapshotEmoji: prof?.avatar ?? null,
+      })
       .returning();
     await bump(tx, g.id);
     return p.id;
