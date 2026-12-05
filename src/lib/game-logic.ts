@@ -334,3 +334,123 @@ export const DEFAULT_ROLES = [
     descriptionAr: "ليس لديك قدرة خاصة. اكشف المافيا بالنقاش وبصوتك في التصويت.",
   },
 ];
+
+// ---------- v0.11: night engine ----------
+
+export type NightSlot = "kill" | "silence" | "protect" | "check" | "shoot";
+export const NIGHT_SLOTS: NightSlot[] = ["protect", "kill", "silence", "shoot", "check"];
+
+export interface NightPlayer {
+  id: string;
+  team: Team;
+  alive: boolean;
+}
+export interface NightEntry {
+  slot: NightSlot;
+  actorId: string;
+  /** null means the actor skipped. */
+  targetId: string | null;
+}
+export interface NightResult {
+  /** Players who die this night, with the cause. */
+  deaths: { id: string; cause: "kill" | "shot" | "miss" }[];
+  silenced: string[];
+  /** Storyteller only. */
+  saved: string[];
+  shots: { sniperId: string; targetId: string; outcome: "hit" | "miss" | "blocked" }[];
+  detective: { actorId: string; targetId: string; isMafia: boolean }[];
+  protectedIds: string[];
+}
+
+/**
+ * Resolves one night. Order: 1 protect, 2 kill, 3 silence, 4 sniper shot, 5 detective check.
+ * All actions are simultaneous: an actor who dies in the same night still counts.
+ */
+export function resolveNight(players: NightPlayer[], entries: NightEntry[], opts: { doctorBlocksSniper: boolean }): NightResult {
+  const byId = new Map(players.map((p) => [p.id, p]));
+  const all = (slot: NightSlot) => entries.filter((e) => e.slot === slot && e.targetId) as (NightEntry & { targetId: string })[];
+  const dead = new Map<string, "kill" | "shot" | "miss">();
+  const saved: string[] = [];
+  const prot = new Set(all("protect").map((e) => e.targetId));
+
+  for (const k of all("kill")) {
+    if (!byId.get(k.targetId)?.alive) continue;
+    if (prot.has(k.targetId)) saved.push(k.targetId);
+    else dead.set(k.targetId, "kill");
+  }
+
+  const sil = all("silence").map((e) => e.targetId);
+
+  const shots: NightResult["shots"] = [];
+  for (const sh of all("shoot")) {
+    const t = byId.get(sh.targetId);
+    if (!t?.alive) continue;
+    if (opts.doctorBlocksSniper && prot.has(t.id)) {
+      saved.push(t.id);
+      shots.push({ sniperId: sh.actorId, targetId: t.id, outcome: "blocked" });
+    } else if (t.team === "mafia") {
+      if (!dead.has(t.id)) dead.set(t.id, "shot");
+      shots.push({ sniperId: sh.actorId, targetId: t.id, outcome: "hit" });
+    } else {
+      if (!dead.has(t.id)) dead.set(t.id, "miss");
+      if (byId.get(sh.actorId)?.alive && !dead.has(sh.actorId)) dead.set(sh.actorId, "miss");
+      shots.push({ sniperId: sh.actorId, targetId: t.id, outcome: "miss" });
+    }
+  }
+
+  const detective = all("check")
+    .filter((e) => byId.has(e.targetId))
+    .map((e) => ({ actorId: e.actorId, targetId: e.targetId, isMafia: byId.get(e.targetId)!.team === "mafia" }));
+
+  const silenced = [...new Set(sil)].filter((id) => byId.get(id)?.alive && !dead.has(id));
+  return {
+    deaths: [...dead].map(([id, cause]) => ({ id, cause })),
+    silenced,
+    saved: [...new Set(saved)],
+    shots,
+    detective,
+    protectedIds: [...prot],
+  };
+}
+
+// ---------- v0.11: wake order ----------
+
+/** A wake group is a list of wake keys that wake together. "mafia" covers every mafia role. */
+export type WakeGroup = string[];
+
+export interface WakeRoleInfo {
+  key: string;
+  team: Team;
+  wakesAtNight: boolean;
+  nightOrder: number | null;
+  present: boolean;
+}
+
+/** Keys that can wake: "mafia" plus every non-mafia role that wakes at night. */
+export function wakeKeys(roles: WakeRoleInfo[]): string[] {
+  const keys: { k: string; o: number }[] = [{ k: "mafia", o: 1 }];
+  for (const r of roles) {
+    if (r.team === "mafia" || !r.wakesAtNight) continue;
+    keys.push({ k: r.key, o: r.nightOrder ?? 99 });
+  }
+  return keys.sort((a, b) => a.o - b.o).map((x) => x.k);
+}
+
+/** Saved order merged with the current keys: unknown keys are dropped, new keys are appended as their own group. */
+export function normalizeWakeOrder(saved: WakeGroup[], roles: WakeRoleInfo[]): WakeGroup[] {
+  const valid = new Set(wakeKeys(roles));
+  const seen = new Set<string>();
+  const out: WakeGroup[] = [];
+  for (const g of saved) {
+    const keep = g.filter((k) => valid.has(k) && !seen.has(k));
+    keep.forEach((k) => seen.add(k));
+    if (keep.length) out.push(keep);
+  }
+  for (const k of wakeKeys(roles)) if (!seen.has(k)) out.push([k]);
+  return out;
+}
+
+/** Groups that actually wake: keys with nobody alive are dropped, empty groups hidden. */
+export function activeWakeGroups(order: WakeGroup[], alivePresent: Set<string>): WakeGroup[] {
+  return order.map((g) => g.filter((k) => alivePresent.has(k))).filter((g) => g.length > 0);
+}
