@@ -2,3 +2,6 @@ allowBuilds:
   "@parcel/watcher": true
   "@swc/core": true
   esbuild: true
+overrides:
+  postcss: ">=8.5.34"
+  esbuild: ">=0.25.0"
