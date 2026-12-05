@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema, type Db } from "@/db";
+import type { RemovalReason } from "./removal";
 import { ApiError } from "./errors";
 import {
   activeWakeGroups,
@@ -37,7 +38,7 @@ import { bearer, generateToken, hashToken, verifyToken } from "./tokens";
 import { rateLimit } from "./rate-limit";
 import { clearRoundLog, logRound, profileIdForJoin } from "./profiles";
 
-const { games, players, roles, rounds, assignments, nightRounds, nightActions } = schema;
+const { removals, games, players, roles, rounds, assignments, nightRounds, nightActions } = schema;
 
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Game = typeof games.$inferSelect;
@@ -289,6 +290,7 @@ export async function adminState(game: Game, db: Db) {
     .select({ n: sql<number>`count(*)::int` })
     .from(players)
     .where(and(eq(players.gameId, game.id), eq(players.status, "kicked")));
+  const removalRows = await db.select().from(removals).where(eq(removals.gameId, game.id)).orderBy(asc(removals.createdAt));
   const roleById = new Map(roleRows.map((r) => [r.id, r]));
   const assign = new Map<string, { roleId: string; alive: boolean; shotsUsed: number; silenced: boolean }>();
   if (rd && game.status === "playing") {
@@ -324,6 +326,7 @@ export async function adminState(game: Game, db: Db) {
     },
     players: playerList,
     kickedCount: kicked[0].n,
+    removals: removalRows.map((r) => ({ id: r.id, playerName: r.playerName, round: r.roundNumber, reason: r.reason, note: r.note, at: r.createdAt.toISOString() })),
     setup: game.setup,
     screenCode: game.screenCode,
     night,
@@ -962,14 +965,23 @@ export const adminActions = {
       await recheckWin(tx, g);
     }),
 
-  kick: (req: Request, code: string, input: { playerId: string }) =>
+  kick: (req: Request, code: string, input: { playerId: string; reason?: RemovalReason; note?: string }) =>
     mutate(req, code, async (tx, g) => {
       const [p] = await tx
         .select()
         .from(players)
         .where(and(eq(players.id, input.playerId), eq(players.gameId, g.id)));
       if (!p) throw new ApiError(404, "PLAYER_NOT_FOUND", "Player not found");
+      if (p.status === "kicked") return; // already removed: never log twice
       await tx.update(players).set({ status: "kicked", alive: false }).where(eq(players.id, p.id));
+      await tx.insert(removals).values({
+        gameId: g.id,
+        playerId: p.id,
+        playerName: p.name,
+        roundNumber: g.currentRound,
+        reason: input.reason ?? "other",
+        note: input.note?.trim() || null,
+      });
       await recheckWin(tx, g);
     }),
 

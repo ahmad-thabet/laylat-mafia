@@ -6,15 +6,24 @@ import { ApiError } from "./errors";
 import { rateLimit } from "./rate-limit";
 import { bearer, generateToken, hashToken } from "./tokens";
 
-const { profiles, profileTokens, profileLogs, players, assignments, roles, games } = schema;
+const { removals, profiles, profileTokens, profileLogs, players, assignments, roles, games } = schema;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 import { AVATARS } from "./avatars";
+import { validateEmoji } from "./emoji";
 export { AVATARS };
 export const PROFILE_RETENTION_DAYS = 365;
 
 export const profileNameSchema = z.string().trim().min(1).max(24);
-export const avatarSchema = z.string().refine((a) => AVATARS.includes(a), "Unknown avatar");
+// v0.14: any single valid emoji, normalized; legacy stored values are never touched (validated only on edit).
+export const avatarSchema = z.string().transform((a, ctx) => {
+  const r = validateEmoji(a);
+  if (!r.ok) {
+    ctx.addIssue({ code: "custom", message: `invalid_emoji:${r.error}` });
+    return z.NEVER;
+  }
+  return r.emoji;
+});
 
 // ---------- recovery code ----------
 const ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ"; // no 0/1/I/L/O/U
@@ -243,7 +252,9 @@ export async function adminSummary() {
     db.select({ status: games.status, n: sql<number>`count(*)::int` }).from(games).groupBy(games.status),
   ]);
   const roleRows = await db.select().from(profileLogs);
+  const byReason = await db.select({ reason: removals.reason, n: sql<number>`count(*)::int` }).from(removals).groupBy(removals.reason);
   return {
+    removalsByReason: Object.fromEntries(byReason.map((r) => [r.reason, r.n])),
     profiles: pc.n,
     logs: lc.n,
     games: gc.n,

@@ -206,3 +206,19 @@ export const nightActions = pgTable(
   },
   (t) => [uniqueIndex("night_actions_uq").on(t.nightId, t.actorPlayerId, t.slot)],
 );
+
+/** v0.14: a Storyteller removes a player for a rule violation (reason recorded for the game log and reports). */
+export const removals = pgTable(
+  "removals",
+  {
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+    gameId: uuid("game_id").notNull().references(() => games.id, { onDelete: "cascade" }),
+    playerId: uuid("player_id").references(() => players.id, { onDelete: "set null" }),
+    playerName: text("player_name").notNull(),
+    roundNumber: integer("round_number").notNull().default(0),
+    reason: text("reason").notNull(),
+    note: text("note"),
+    createdAt: tz("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("removals_game_idx").on(t.gameId, t.createdAt)],
+);

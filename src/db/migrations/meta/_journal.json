@@ -43,6 +43,13 @@
       "when": 1796472180128,
       "tag": "0005_faithful_nuke",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796479034954,
+      "tag": "0006_chilly_forge",
+      "breakpoints": true
     }
   ]
 }

@@ -6,7 +6,7 @@ import { useErrorText } from "@/lib/use-error";
 import { ConfirmDialog } from "./ConfirmDialog";
 
 type Role = { key: string; nameEn: string; nameAr: string; emoji: string };
-type Summary = { profiles: number; logs: number; games: number; gamesByStatus: Record<string, number>; overall: { winRate: number } };
+type Summary = { removalsByReason?: Record<string, number>; profiles: number; logs: number; games: number; gamesByStatus: Record<string, number>; overall: { winRate: number } };
 type Row = { id: string; name: string; avatar: string; createdAt: string; lastSeenAt: string; games: number; wins: number };
 type GameRow = { code: string; status: string; round: number; storyteller: string; players: number; lastActivityAt: string };
 type Detail = {
@@ -19,6 +19,7 @@ const fmt = (iso: string, locale: string) => new Date(iso).toLocaleString(locale
 
 export function AdminClient() {
   const t = useTranslations("admin");
+  const tr = useTranslations("removal");
   const locale = useLocale();
   const errText = useErrorText();
   const [state, setState] = useState<"loading" | "disabled" | "out" | "in">("loading");
@@ -160,6 +161,17 @@ export function AdminClient() {
             </p>
           </section>
 
+          {summary.removalsByReason && Object.keys(summary.removalsByReason).length > 0 && (
+            <section className="panel space-y-1">
+              <h2 className="font-bold">{tr("reportTitle")}</h2>
+              <ul className="text-sm">
+                {Object.entries(summary.removalsByReason).map(([k, v]) => (
+                  <li key={k}>{tr(`reason_${k}` as "reason_other")}: {v}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           <section className="panel space-y-2">
             <h2 className="font-bold">{t("profiles")}</h2>
             {rows.length === 0 && <p className="text-sm text-muted">{t("none")}</p>}
@@ -168,7 +180,7 @@ export function AdminClient() {
                 <li key={r.id} className="flex items-center justify-between gap-2 rounded-xl bg-navy px-3 py-2">
                   <span className="min-w-0">
                     <span className="block truncate font-semibold">
-                      {r.avatar} {r.name}
+                      <span className="emoji-font">{r.avatar}</span> {r.name}
                     </span>
                     <span className="block text-xs text-muted">
                       {r.wins}/{r.games} · {fmt(r.lastSeenAt, locale)}
@@ -221,7 +233,7 @@ export function AdminClient() {
           </button>
           <section className="panel space-y-2">
             <h2 className="text-lg font-bold">
-              {detail.profile.avatar} {detail.profile.name}
+              <span className="emoji-font">{detail.profile.avatar}</span> {detail.profile.name}
             </h2>
             <p className="text-xs text-muted">
               {t("created")}: {fmt(detail.profile.createdAt, locale)} · {t("lastSeen")}: {fmt(detail.profile.lastSeenAt, locale)}

@@ -18,6 +18,8 @@ export function errorResponse(status: number, code: string, message: string) {
 export function handleError(e: unknown) {
   if (e instanceof ApiError) return errorResponse(e.status, e.code, e.message);
   if (e instanceof ZodError) {
+    // v0.14: invalid emoji is its own stable code.
+    if (e.issues.some((i) => i.message.startsWith("invalid_emoji:"))) return errorResponse(400, "INVALID_EMOJI", e.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "));
     return errorResponse(400, "INVALID_INPUT", e.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "));
   }
   // Never log request headers or tokens: only the error itself.
