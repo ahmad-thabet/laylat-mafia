@@ -98,6 +98,9 @@ export function HomeClient() {
           </button>
         </form>
         <IdentityChip />
+        <Link href="/screen" className="btn btn-ghost w-full">
+          {t("tvScreen")}
+        </Link>
         <Link href="/help" className="btn btn-ghost w-full">
           {t("help")}
         </Link>

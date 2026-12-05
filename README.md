@@ -136,3 +136,5 @@ Open **TV screen** on the Storyteller phone. It shows a 6-character screen code 
 ## License
 
 MIT
+
+- v0.17.0: help steps are collapsible and numbered once, a TV screen button on the home page, and the theme now persists when switching language.

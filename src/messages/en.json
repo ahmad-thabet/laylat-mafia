@@ -61,7 +61,8 @@
     "howStory": "One person does not play. They create the game, see everyone's role, read the night script aloud, and mark players eliminated. The app tracks the state and announces the winner.",
     "help": "📖 User guide",
     "hi": "Hi, {name}",
-    "signInOrPick": "Sign in or pick a profile"
+    "signInOrPick": "Sign in or pick a profile",
+    "tvScreen": "📺 TV screen"
   },
   "create": {
     "title": "Create a game",
@@ -597,7 +598,8 @@
           "New screen code makes the old code stop working. The screen code expires with the game."
         ]
       }
-    ]
+    ],
+    "imageAlt": "Screenshot"
   },
   "screen": {
     "title": "TV screen",

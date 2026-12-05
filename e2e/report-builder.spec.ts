@@ -8,8 +8,8 @@ for (const locale of ["en", "ar"] as const) {
     await page.goto(`/${locale}/admin`);
     await page.getByRole("button", { name: rtl ? "التقارير" : "Reports", exact: true }).click();
     const b = page.getByTestId("report-builder");
-    await b.locator('input[type="date"]').nth(0).fill("2026-01-01");
-    await b.locator('input[type="date"]').nth(1).fill("2026-12-31");
+    await b.locator('input[type="date"]').nth(0).fill("2001-01-01");
+    await b.locator('input[type="date"]').nth(1).fill("2001-12-31");
     await b.getByRole("button", { name: rtl ? "التالي" : "Next" }).click();
     await b.getByRole("button", { name: rtl ? "تشغيل التقرير" : "Run report" }).click();
     await expect(b).toContainText(rtl ? "لا توجد ألعاب مطابقة" : "No games match");
