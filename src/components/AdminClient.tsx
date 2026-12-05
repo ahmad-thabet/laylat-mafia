@@ -15,7 +15,33 @@ type Detail = {
   stats: { games: number; wins: number; winRate: number; byRole: (Role & { games: number; wins: number })[] };
   logs: { id: string; gameCode: string; round: number; role: Role; team: string; won: boolean; survived: boolean; playedAt: string }[];
 };
-
+type Rate = { games: number; wins: number; losses: number; winRate: number | null };
+type PlayerReport = {
+  metrics: {
+    gamesPlayed: number;
+    lowSample: boolean;
+    overall: Rate;
+    byTeam: { mafia: Rate; citizens: Rate };
+    byRole: (Rate & { roleKey: string; nameEn: string; nameAr: string; emoji: string; frequency: number })[];
+    survivalRate: number | null;
+    avgNightOfDeath: number | null;
+    storytellerCount: number | null;
+    trend: { granularity: "week" | "month"; points: (Rate & { period: string })[] };
+  };
+};
+type GameReport = {
+  game: { code: string; status: string; storyteller: string; createdAt: string; round: number; winner: string | null };
+  players: { name: string; emoji: string | null; status: string }[];
+  rounds: {
+    number: number;
+    winner: string | null;
+    durationMinutes: number | null;
+    dealt: { name: string; emoji: string | null; role: { key: string; nameEn: string; nameAr: string; emoji: string; team: string } | null; alive: boolean }[];
+    timeline: { night: number; deaths: { name: string; cause: "kill" | "shot" | "miss" }[]; silenced: string[] }[];
+  }[];
+  removals: { name: string; round: number; reason: string }[];
+  hasNightLog: boolean;
+};
 
 export function AdminClient() {
   const t = useTranslations("admin");
@@ -29,6 +55,8 @@ export function AdminClient() {
   const [rows, setRows] = useState<Row[]>([]);
   const [gamesList, setGamesList] = useState<GameRow[]>([]);
   const [detail, setDetail] = useState<Detail | null>(null);
+  const [report, setReport] = useState<PlayerReport | null>(null);
+  const [gameRep, setGameRep] = useState<GameReport | null>(null);
   const [newCode, setNewCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [section, setSection] = useState<"overview" | "players" | "games">("overview");
@@ -77,7 +105,20 @@ export function AdminClient() {
     setState("out");
     setDetail(null);
   };
-  const open = async (id: string) => setDetail(await apiFetch<Detail>(`/api/owner/profiles/${id}`));
+  const open = async (id: string) => {
+    const [d, r] = await Promise.all([apiFetch<Detail>(`/api/owner/profiles/${id}`), apiFetch<PlayerReport>(`/api/owner/profiles/${id}/report`)]);
+    setReport(r);
+    setDetail(d);
+  };
+  const openGame = async (code: string) => {
+    try {
+      setGameRep(await apiFetch<GameReport>(`/api/owner/games/${code}/report`));
+    } catch (e) {
+      setError(errText(e));
+    }
+  };
+  const pct = (r: number | null) => (r === null ? "—" : formatPercent(Math.round(r * 100), locale));
+  const rateText = (r: Rate) => (r.games ? `${formatNumber(r.wins, locale)}/${formatNumber(r.games, locale)} (${pct(r.winRate)})` : "—");
   const delProfile = (id: string) =>
     setConfirm({
       message: t("confirmDeleteProfile"),
@@ -328,7 +369,8 @@ export function AdminClient() {
                           <td className={td}>{formatNumber(g.players, locale)}</td>
                           <td className={td}><bdi>{g.storyteller}</bdi></td>
                           <td className={td}>{fmt(g.lastActivityAt, locale)}</td>
-                          <td className={td}>
+                          <td className={`${td} whitespace-nowrap`}>
+                            <button type="button" className="btn btn-ghost min-h-10 px-3 text-xs" onClick={() => void openGame(g.code)}>{t("report")}</button>{" "}
                             <button type="button" className="btn btn-danger min-h-10 px-3 text-xs" onClick={() => delGame(g.code)}>{t("delete")}</button>
                           </td>
                         </tr>
@@ -347,7 +389,10 @@ export function AdminClient() {
                           {statusLabel(g.status)} · {t("round")} {formatNumber(g.round, locale)} · {formatNumber(g.players, locale)} {t("players")}
                         </span>
                       </span>
-                      <button type="button" className="btn btn-danger min-h-10 px-3 text-xs" onClick={() => delGame(g.code)}>{t("delete")}</button>
+                      <span className="flex gap-2">
+                        <button type="button" className="btn btn-ghost min-h-10 px-3 text-xs" onClick={() => void openGame(g.code)}>{t("report")}</button>
+                        <button type="button" className="btn btn-danger min-h-10 px-3 text-xs" onClick={() => delGame(g.code)}>{t("delete")}</button>
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -364,7 +409,7 @@ export function AdminClient() {
           className="fixed inset-y-0 end-0 z-40 w-full overflow-y-auto border-s border-line bg-ink p-4 shadow-2xl lg:w-[30rem]"
           data-testid="admin-panel"
         >
-          <button type="button" className="btn btn-ghost mb-3" onClick={() => { setDetail(null); setNewCode(null); }}>
+          <button type="button" className="btn btn-ghost mb-3" onClick={() => { setDetail(null); setReport(null); setNewCode(null); }}>
             {t("back")}
           </button>
           <section className="panel space-y-2">
@@ -389,6 +434,44 @@ export function AdminClient() {
                 </li>
               ))}
             </ul>
+            {report && (
+              <div className="space-y-2 rounded-xl bg-navy p-3 text-sm" data-testid="player-report">
+                <h3 className="font-bold">{t("report")}</h3>
+                {report.metrics.gamesPlayed === 0 ? (
+                  <p className="text-muted">{t("noGames")}. {t("widen")}</p>
+                ) : (
+                  <>
+                    {report.metrics.lowSample && <p className="text-xs text-gold-soft">{t("lowSample")}</p>}
+                    <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
+                      <dt>{t("gamesPlayed")}</dt><dd>{formatNumber(report.metrics.gamesPlayed, locale)}</dd>
+                      <dt>{t("wins")}</dt><dd>{rateText(report.metrics.overall)}</dd>
+                      <dt>{t("teamMafia")}</dt><dd>{rateText(report.metrics.byTeam.mafia)}</dd>
+                      <dt>{t("teamCitizens")}</dt><dd>{rateText(report.metrics.byTeam.citizens)}</dd>
+                      <dt>{t("survival")}</dt><dd>{pct(report.metrics.survivalRate)}</dd>
+                      <dt>{t("avgNightDeath")}</dt><dd>{report.metrics.avgNightOfDeath === null ? "—" : formatNumber(report.metrics.avgNightOfDeath, locale)}</dd>
+                      <dt>{t("storytellerCount")}</dt><dd>{report.metrics.storytellerCount === null ? "—" : formatNumber(report.metrics.storytellerCount, locale)}</dd>
+                    </dl>
+                    <ul className="space-y-1">
+                      {report.metrics.byRole.map((r) => (
+                        <li key={r.roleKey} className="flex justify-between gap-2">
+                          <span>{r.emoji} {locale === "ar" ? r.nameAr : r.nameEn} · {pct(r.frequency)}</span>
+                          <span>{rateText(r)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="text-xs text-muted">{t("trendTitle")} ({report.metrics.trend.granularity === "week" ? t("perWeek") : t("perMonth")})</p>
+                    <ul className="space-y-1 text-xs">
+                      {report.metrics.trend.points.map((pt) => (
+                        <li key={pt.period} className="flex justify-between gap-2">
+                          <bdi dir="ltr">{pt.period}</bdi>
+                          <span>{rateText(pt)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </div>
+            )}
             <button type="button" className="btn btn-gold w-full" onClick={() => issueCode(detail.profile.id)}>
               {t("issueCode")}
             </button>
@@ -419,6 +502,73 @@ export function AdminClient() {
               ))}
             </ul>
           </section>
+        </aside>
+      )}
+
+      {state === "in" && gameRep && (
+        <aside
+          role="dialog"
+          aria-label={t("gameReportTitle")}
+          className="fixed inset-y-0 end-0 z-40 w-full overflow-y-auto border-s border-line bg-ink p-4 shadow-2xl lg:w-[34rem]"
+          data-testid="admin-game-report"
+        >
+          <button type="button" className="btn btn-ghost mb-3" onClick={() => setGameRep(null)}>
+            {t("closeReport")}
+          </button>
+          <section className="panel space-y-2 text-sm">
+            <h2 className="text-lg font-bold">
+              {t("gameWord")} <Code c={gameRep.game.code} />
+            </h2>
+            <p className="text-xs text-muted">
+              {t("created")}: {fmt(gameRep.game.createdAt, locale)} · {t("storyteller")}: <bdi>{gameRep.game.storyteller}</bdi>
+            </p>
+            <p>
+              {t("outcome")}: {gameRep.game.winner ? t(`winner_${gameRep.game.winner}` as "winner_none") : t("noOutcome")}
+            </p>
+            <p>{t("players")}: {gameRep.players.length === 0 ? "—" : gameRep.players.map((p) => `${p.emoji ?? ""} ${p.name || t("deletedPlayer")}`.trim()).join("، ")}</p>
+          </section>
+          {gameRep.rounds.map((r) => (
+            <section key={r.number} className="panel mt-4 space-y-2 text-sm">
+              <h3 className="font-bold">
+                {t("round")} {formatNumber(r.number, locale)} · {r.winner ? t(`winner_${r.winner}` as "winner_none") : t("noOutcome")} · {t("duration")}: {r.durationMinutes === null ? "—" : `${formatNumber(r.durationMinutes, locale)} ${t("minutesShort")}`}
+              </h3>
+              <p className="text-xs text-muted">{t("dealt")}</p>
+              <ul className="space-y-1">
+                {r.dealt.map((d, i) => (
+                  <li key={i} className="flex justify-between gap-2">
+                    <span><span className="emoji-font">{d.emoji}</span> <bdi>{d.name || t("deletedPlayer")}</bdi></span>
+                    <span>{d.role ? `${d.role.emoji} ${locale === "ar" ? d.role.nameAr : d.role.nameEn}` : "—"} · {d.alive ? t("alive") : t("dead")}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-muted">{t("timeline")}</p>
+              {r.timeline.length === 0 ? (
+                <p className="text-muted">{t("noNightLog")}</p>
+              ) : (
+                <ol className="space-y-1 border-s border-line ps-3">
+                  {r.timeline.map((n) => (
+                    <li key={n.night}>
+                      <span className="font-semibold">{t("night")} {formatNumber(n.night, locale)}</span>
+                      {n.deaths.map((d, i) => (
+                        <span key={i} className="block"><bdi>{d.name || t("deletedPlayer")}</bdi>: {t(`cause_${d.cause}` as "cause_kill")}</span>
+                      ))}
+                      {n.silenced.length > 0 && <span className="block">{t("silenced")}: {n.silenced.map((x) => x || t("deletedPlayer")).join("، ")}</span>}
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+          ))}
+          {gameRep.removals.length > 0 && (
+            <section className="panel mt-4 space-y-1 text-sm">
+              <h3 className="font-bold">{t("removedList")}</h3>
+              <ul>
+                {gameRep.removals.map((x, i) => (
+                  <li key={i}><bdi>{x.name}</bdi> · {tr(`reason_${x.reason}` as "reason_other")}</li>
+                ))}
+              </ul>
+            </section>
+          )}
         </aside>
       )}
 
