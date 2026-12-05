@@ -5,6 +5,7 @@ import { apiFetch } from "@/lib/client";
 import { useErrorText } from "@/lib/use-error";
 import { formatDate, formatDateTime, formatNumber, formatPercent } from "@/lib/format";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { ReportBuilder } from "./ReportBuilder";
 
 type Role = { key: string; nameEn: string; nameAr: string; emoji: string };
 type Summary = { removalsByReason?: Record<string, number>; profiles: number; logs: number; games: number; gamesByStatus: Record<string, number>; overall: { winRate: number } };
@@ -46,6 +47,7 @@ type GameReport = {
 export function AdminClient() {
   const t = useTranslations("admin");
   const tr = useTranslations("removal");
+  const tr2 = useTranslations("reports");
   const fmt = (iso: string, l: string) => formatDateTime(iso, l);
   const locale = useLocale();
   const errText = useErrorText();
@@ -59,7 +61,7 @@ export function AdminClient() {
   const [gameRep, setGameRep] = useState<GameReport | null>(null);
   const [newCode, setNewCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [section, setSection] = useState<"overview" | "players" | "games">("overview");
+  const [section, setSection] = useState<"overview" | "players" | "games" | "reports">("overview");
   const [menuOpen, setMenuOpen] = useState(false);
   const [q, setQ] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -174,6 +176,7 @@ export function AdminClient() {
     ["overview", "▦", t("summary")],
     ["players", "☺", t("profiles")],
     ["games", "♠", t("games")],
+    ["reports", "≣", tr2("title")],
   ];
   const filterBar = (withStatus: boolean) => (
     <div className="mb-3 flex flex-wrap items-center gap-2" role="search">
@@ -341,6 +344,8 @@ export function AdminClient() {
                 </ul>
               </section>
             )}
+
+            {section === "reports" && <ReportBuilder />}
 
             {section === "games" && (
               <section className="panel">

@@ -181,3 +181,13 @@ body {
   }
 }
 .emoji-font { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif; }
+
+/* v0.17: print only the report preview */
+@media print {
+  body * { visibility: hidden; }
+  .print-report, .print-report * { visibility: visible; }
+  .print-report { position: absolute; inset-inline-start: 0; inset-block-start: 0; width: 100%; background: #fff !important; color: #000 !important; }
+  .print-report * { background: #fff !important; color: #000 !important; border-color: #999 !important; }
+  .print\:hidden { display: none !important; }
+  section { break-inside: avoid; }
+}
