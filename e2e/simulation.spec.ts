@@ -43,6 +43,18 @@ test("8 players on separate sessions play a full game: silence, sniper, bomber, 
   await page.getByRole("button", { name: "Start round" }).click();
   await expect(page.getByText("Round 1")).toBeVisible();
 
+  // The TV: its own browser context at 1920x1080, opened with the screen code
+  await page.getByTestId("screen-panel").locator("summary").click();
+  const screenCode = (await page.getByTestId("screen-code").innerText()).trim();
+  expect(screenCode).toMatch(/^[A-Z2-9]{6}$/);
+  const tvCtx = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+  const tv = await tvCtx.newPage();
+  await tv.goto(`/en/screen/${screenCode}`);
+  await expect(tv.getByTestId("tv-alive").locator("li")).toHaveCount(8, { timeout: 15_000 });
+  await expect(tv.getByText("Round 1")).toBeVisible();
+  // only names: no role names or emoji on the TV before the end
+  await expect(tv.locator("body")).not.toContainText(/Boss|Detective|Doctor|Sniper|👑|🕵️|🩺|🎯/);
+
   // Every player sees a card, and nobody sees another role
   for (const n of NAMES) {
     const p = phones.get(n)!;
@@ -106,6 +118,18 @@ test("8 players on separate sessions play a full game: silence, sniper, bomber, 
   await expect(rows.filter({ hasText: mafia1 }).getByRole("switch")).toHaveAttribute("aria-checked", "false", { timeout: 15_000 });
   await expect(rows.filter({ hasText: sniper }).getByRole("switch")).toHaveAttribute("aria-checked", "true");
   await expect(page.getByRole("button", { name: /Sniper shoots/ })).toBeDisabled();
+  // Committed but not revealed: the TV still shows everyone and no result
+  await page.waitForTimeout(4000);
+  await expect(tv.getByTestId("tv-alive").locator("li")).toHaveCount(8);
+  await expect(tv.getByTestId("tv-result")).toHaveCount(0);
+  // Show result: the TV announces the death and the silence, nothing about saves or the detective
+  await page.getByRole("button", { name: "Show result" }).click();
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await expect(tv.getByTestId("tv-result")).toContainText(mafia1, { timeout: 15_000 });
+  await expect(tv.getByTestId("tv-result")).toContainText(citizen);
+  await expect(tv.getByTestId("tv-result")).not.toContainText(/Mafia|saved|checked/);
+  await expect(page.getByRole("button", { name: "Undo commit" })).toHaveCount(0);
+  await expect(tv.getByTestId("tv-alive").locator("li")).toHaveCount(7, { timeout: 25_000 });
   await expect(phones.get(mafia1)!.getByText("You were eliminated")).toBeVisible({ timeout: 15_000 });
   // Succession: the plain mafia takes over the killing and sees the changed card
   await expect(phones.get(mafia2)!.getByText(/Your role changed/)).toBeVisible({ timeout: 15_000 });
@@ -130,6 +154,17 @@ test("8 players on separate sessions play a full game: silence, sniper, bomber, 
   // Last Mafia voted out: everyone sees the Citizens win
   await rows.filter({ hasText: mafia2 }).getByRole("switch").click();
   await expect(page.getByText("Citizens win")).toBeVisible();
+  // The TV shows the winner and every role at the end
+  await expect(tv.getByTestId("tv-end")).toContainText("Citizens win", { timeout: 15_000 });
+  await expect(tv.getByTestId("tv-end").locator("li")).toHaveCount(8);
+  await expect(tv.getByTestId("tv-end")).toContainText("Boss");
+  // Diagnostic artifact only. With 10 pages open, Chromium's captureScreenshot
+  // can stall indefinitely, so a failed shot must not fail the game itself.
+  try {
+    await tv.screenshot({ path: "test-results/tv-end-1920.png", timeout: 15_000 });
+  } catch (e) {
+    console.warn("tv-end screenshot skipped:", String(e).slice(0, 120));
+  }
   for (const n of NAMES) await expect(phones.get(n)!.getByText("Citizens win")).toBeVisible({ timeout: 15_000 });
 
   // New round redeals everyone without rejoining

@@ -136,11 +136,16 @@ export function NightPanel({ data, act, ask }: { data: AdminState; act: Act; ask
             ))}
           </ul>
           {night.canUndo ? (
-            <button type="button" className="btn btn-ghost w-full" onClick={() => ask(t("undoHint"), () => void act("/night/undo"), false)}>
-              {t("undo")}
-            </button>
+            <div className="space-y-2">
+              <button type="button" className="btn btn-gold w-full" onClick={() => ask(t("revealHint"), () => void act("/night/reveal"), false)}>
+                {t("reveal")}
+              </button>
+              <button type="button" className="btn btn-ghost w-full" onClick={() => ask(t("undoHint"), () => void act("/night/undo"), false)}>
+                {t("undo")}
+              </button>
+            </div>
           ) : (
-            <p className="text-xs text-muted">{t("lockedNote")}</p>
+            <p className="text-xs text-muted">{t("revealed")}</p>
           )}
         </div>
       )}

@@ -45,11 +45,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: npx playwright install --with-deps chromium
-      - name: Browser flows at 375px (EN and AR)
+      - name: Browser flows (EN and AR, phones at 375px and the TV screen at 1920px)
         run: pnpm exec playwright test --grep-invert "8 players"
         env:
           CI: "true"
-      - name: Multiplayer simulation (8 players on separate sessions, full game)
+      - name: Multiplayer simulation (8 players plus a TV screen, full game)
         run: pnpm test:sim
         env:
           CI: "true"

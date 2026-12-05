@@ -1,4 +1,4 @@
-// Regenerates public/help/{ar,en}/1..11.png: annotated 375px screenshots for the help page.
+// Regenerates public/help/{ar,en}/1..12.png: annotated 375px screenshots for the help page.
 // Usage: start the app (DATABASE_URL=pglite:memory pnpm start -p 3100), then
 //   node scripts/help-screenshots.mjs http://localhost:3100 [ar|en]
 import { chromium, devices } from "@playwright/test";
@@ -205,6 +205,22 @@ for (const L of ["ar", "en"]) {
     [host.getByTestId("wake-order"), 0],
   ], true);
   await host.setViewportSize({ width: 375, height: 1100 });
+
+  // 12 the TV screen (plain picture, no labels: it is a landscape screen)
+  {
+    const screenCode = await host.evaluate(async (c) => {
+      const token = localStorage.getItem(`mafia:${c}:st`);
+      const st = await (await fetch(`/api/games/${c}/admin`, { headers: { Authorization: `Bearer ${token}` } })).json();
+      return st.screenCode;
+    }, code);
+    const tv = await (await mk({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 })).newPage();
+    await tv.goto(`${base}/${L}/screen/${screenCode}`);
+    await tv.evaluate(() => localStorage.setItem("mafia:theme", "dark"));
+    await tv.reload();
+    await tv.waitForTimeout(2500);
+    await tv.screenshot({ path: `${out}/12.png` });
+    await tv.context().close();
+  }
 
   // 6 player card (a player who is not the sniper)
   const p6 = players[1];

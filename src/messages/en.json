@@ -210,7 +210,10 @@
     "slot_check": "Check",
     "slot_shoot": "Shoot",
     "blocked": "{name}'s shot was blocked by the doctor",
-    "lockedNote": "Locked after the day starts."
+    "lockedNote": "Locked after the day starts.",
+    "reveal": "Show result",
+    "revealHint": "Show the deaths and silences on the TV screen? You cannot undo after this.",
+    "revealed": "The result is on the TV screen. The night is locked."
   },
   "script": {
     "everyoneClose": "Everyone, close your eyes.",
@@ -322,7 +325,9 @@
     "DOCTOR_REPEAT": "The doctor cannot protect the same player two nights in a row.",
     "NIGHT_LOCKED": "This night is already committed.",
     "NIGHT_INCOMPLETE": "Every acting player needs an entry or a skip.",
-    "NOTHING_TO_UNDO": "There is no committed night to undo."
+    "NOTHING_TO_UNDO": "There is no committed night to undo.",
+    "NOTHING_TO_REVEAL": "Commit the night before showing the result.",
+    "SCREEN_NOT_FOUND": "Screen not found. Check the code."
   },
   "profile": {
     "title": "My profile",
@@ -512,9 +517,46 @@
           "Wake order: move a group up or down. Roles in one group wake together (Wake with next). Groups with nobody alive are hidden.",
           "Log: one entry per acting player. The Boss picks the victim, the Silent mafia picks who to silence, the Doctor protects, the Sniper shoots, the Detective checks. Entries can be changed until the commit.",
           "Commit: the app resolves the night in this order: protect, kill, silence, sniper, detective. Only you see the result, including the detective answer and any save.",
-          "Undo commit restores the state before it, until the day starts."
+          "Show result announces the night on the TV and locks it. Undo commit restores the state before it, until then (switching to day also locks the night)."
+        ]
+      },
+      {
+        "title": "12. The TV screen",
+        "text": "A big screen for the whole room: alive players, the night result and the final roles. It has no controls and shows no secrets.",
+        "points": [
+          "On the Storyteller phone open TV screen. It shows a 6-character screen code and a QR code. Open the link or type the code on the TV page. Several screens can be open.",
+          "The screen lists the alive players and the round number. It refreshes by itself every few seconds.",
+          "After the Commit, press Show result: the TV shows who is out and who is silenced, as a full-screen message. It never shows saves, who the doctor protected or the detective answer.",
+          "Roles stay hidden. When the game is won, the TV shows the winner and everyone's role.",
+          "New screen code makes the old code stop working. The screen code expires with the game."
         ]
       }
     ]
+  },
+  "screen": {
+    "title": "TV screen",
+    "enterTitle": "Open the TV screen",
+    "enterLabel": "Screen code",
+    "enterGo": "Open",
+    "codeLabel": "Screen code",
+    "regenerate": "New screen code",
+    "regenConfirm": "Make a new screen code? The old one stops working.",
+    "openLink": "Open the screen page",
+    "panel": "TV screen",
+    "panelHint": "Open this on the TV. Several screens can be open.",
+    "round": "Round {n}",
+    "aliveCount": "{n} alive",
+    "waiting": "Waiting for the game to start",
+    "lobbyPlayers": "Players",
+    "resultTitle": "The night",
+    "outTonight": "Out tonight",
+    "nobodyOut": "Nobody died",
+    "silencedToday": "Silenced today",
+    "winMafia": "Mafia win",
+    "winCitizens": "Citizens win",
+    "winNone": "Nobody is left",
+    "rolesTitle": "Everyone's role",
+    "notFound": "Screen not found. Check the code or ask the Storyteller for a new one.",
+    "offline": "Connection lost. Retrying..."
   }
 }

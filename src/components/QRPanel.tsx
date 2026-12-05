@@ -4,7 +4,7 @@ import QRCode from "qrcode";
 import { useLocale, useTranslations } from "next-intl";
 
 /** Renders the QR matrix as SVG rects (no innerHTML). */
-function QRSvg({ text }: { text: string }) {
+export function QRSvg({ text }: { text: string }) {
   const modules = useMemo(() => {
     const qr = QRCode.create(text, { errorCorrectionLevel: "M" });
     return { size: qr.modules.size, data: qr.modules.data as unknown as ArrayLike<number> };
