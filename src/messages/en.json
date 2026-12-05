@@ -59,7 +59,9 @@
     "howWin": "Citizens win when no Mafia are left alive. Mafia win when there are as many Mafia as other players alive.",
     "howStoryTitle": "The Storyteller",
     "howStory": "One person does not play. They create the game, see everyone's role, read the night script aloud, and mark players eliminated. The app tracks the state and announces the winner.",
-    "help": "📖 User guide"
+    "help": "📖 User guide",
+    "hi": "Hi, {name}",
+    "signInOrPick": "Sign in or pick a profile"
   },
   "create": {
     "title": "Create a game",
@@ -285,7 +287,15 @@
     "addSpecialMafia": "Add special mafia",
     "addCard": "Add custom card",
     "plainMafiaNote": "Plain mafia replace a Boss or Silent mafia who is out.",
-    "cardInGame": "In the game: {name}"
+    "cardInGame": "In the game: {name}",
+    "summaryBar": "{players} players · {deck} of {players} cards assigned",
+    "mafiaSize": "Mafia size",
+    "mafiaRoles": "Mafia roles",
+    "succession": "Succession",
+    "rules": "Rules",
+    "chipsLabel": "Cards in this game",
+    "chipsSummary": "{on} of {total} on, {cards} cards",
+    "sectionError": "needs attention"
   },
   "end": {
     "title": "Game over",
@@ -368,7 +378,8 @@
     "joinSave": "Save my results to a profile",
     "joinAs": "Playing as {name}",
     "joinNote": "Your name and results are kept on a profile on this phone. See \"My profile\" for details.",
-    "back": "Back"
+    "back": "Back",
+    "signOut": "Sign out"
   },
   "admin": {
     "title": "Admin",
@@ -440,10 +451,11 @@
       },
       {
         "title": "4. Roles and deck",
-        "text": "The Storyteller sets up three sections: Mafia, Special cards, and Citizens (everyone left, automatic).",
+        "text": "The Storyteller sets up three collapsible sections (tap to open): Mafia, Special cards, and Citizens (everyone left, automatic).",
         "points": [
-          "Mafia section: choose how many mafia. Tick Boss (does the killing) and Silent mafia (does the silencing). The rest are plain mafia, who take the place of a Boss or Silent mafia who is out. Tick the last box to add special mafia types.",
-          "Special cards section: tick Detective, Doctor, Sniper and Suicide bomber to put each one in the game. With a Sniper you set his shots per game.",
+          "Mafia: set how many mafia under Mafia size. Under Mafia roles tick Boss (does the killing), Silent mafia (does the silencing) and any special types. The rest are plain mafia who take over a duty.",
+          "Special cards: use the chips at the top to put Detective, Doctor, Sniper and Suicide bomber in the game. A card's settings appear only while its chip is on, and are kept when it is off.",
+          "The Rules block at the bottom holds the doctor-blocks-sniper option when both are in the game.",
           "Suggest deck fills the sections for the number of players.",
           "Citizens are automatic: the count is shown and cannot be changed.",
           "Press Save roles, close, then start the round."

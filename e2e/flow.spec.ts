@@ -155,10 +155,12 @@ test("v0.5: citizens are automatic and the bomber takes a player with him (EN, 3
   for (const n of ["Ann", "Ben", "Cy", "Dan"]) await newPlayer(browser, url, n);
   await expect(page.getByRole("list").first()).toContainText("Dan", { timeout: 10_000 });
   await page.getByRole("button", { name: "Roles and deck" }).click();
+  await page.getByRole("button", { name: /Citizens section/ }).click();
   await expect(page.getByText(/Citizens \(automatic\)/).first()).toBeVisible();
   await expect(page.getByText("Citizen", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Suggest deck" }).click();
-  await page.getByRole("checkbox", { name: /💣/ }).check();
+  await page.getByRole("button", { name: /Special cards section/ }).click();
+  await page.getByRole("button", { name: /💣/ }).click();
   await page.getByRole("button", { name: "Save roles" }).click();
   await expect(page.getByRole("button", { name: "Roles saved" })).toBeVisible();
   await page.getByRole("button", { name: "Close" }).click();
@@ -179,6 +181,7 @@ test("v0.5: Arabic Roles dialog shows automatic citizens (RTL, 375px)", async ({
   await page.getByRole("button", { name: "إنشاء اللعبة" }).click();
   await expect(page).toHaveURL(/\/ar\/g\/[A-Z2-9]{4}$/);
   await page.getByRole("button", { name: "الأدوار والبطاقات" }).click();
+  await page.getByRole("button", { name: /قسم المواطنين/ }).click();
   await expect(page.getByText(/المواطنون \(تلقائي\)/).first()).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
 });
@@ -212,6 +215,7 @@ test("v0.10: Arabic roles dialog has the three sections and the mafia choices (R
   await expect(page.getByRole("heading", { name: /قسم المافيا/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: /قسم البطاقات الخاصة/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: /قسم المواطنين/ })).toBeVisible();
+  await page.getByRole("button", { name: /قسم المافيا/ }).click();
   await expect(page.getByRole("checkbox", { name: /زعيم المافيا/ })).toBeChecked();
   await expect(page.getByRole("checkbox", { name: /مافيا الصمت/ })).not.toBeChecked();
   await expect(page.getByRole("checkbox", { name: /إضافة أنواع خاصة من المافيا/ })).toBeVisible();
@@ -292,4 +296,50 @@ test("v0.12: TV screen at 1920x1080 opens with the screen code and shows only na
   await expect(tv.getByRole("alert")).toBeVisible({ timeout: 15_000 });
   const res = await tv.request.get(`/api/screen/${code}`);
   expect(res.status()).toBe(404);
+});
+
+test("v0.13: roles sections are collapsed by default, chips hide card sections, identity chip (EN, 375px)", async ({ page }) => {
+  await page.goto("/en/create");
+  await page.getByLabel("Your name (Storyteller)").fill("Host");
+  await page.getByRole("button", { name: "Create game" }).click();
+  await expect(page).toHaveURL(/\/en\/g\/[A-Z2-9]{4}$/);
+  await page.getByRole("button", { name: "Roles and deck" }).click();
+  // Collapsed by default: the boss toggle is not visible yet.
+  const mafiaBtn = page.getByRole("button", { name: /Mafia section/ });
+  await expect(mafiaBtn).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("checkbox", { name: /Mafia Boss/ })).toBeHidden();
+  // Keyboard: Enter toggles the section.
+  await mafiaBtn.focus();
+  await page.keyboard.press("Enter");
+  await expect(mafiaBtn).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("checkbox", { name: /Mafia Boss/ })).toBeChecked();
+  // Chips: doctor section hides when its chip is off and comes back with its values.
+  await page.getByRole("button", { name: /Special cards section/ }).click();
+  const detectiveChip = page.locator("#roles-special-panel button", { hasText: "Detective" }).first();
+  await expect(detectiveChip).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#roles-special-panel li", { hasText: "Detective" })).toHaveCount(1);
+  await detectiveChip.click();
+  await expect(detectiveChip).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("#roles-special-panel li", { hasText: "Detective" })).toHaveCount(0);
+  await detectiveChip.click();
+  await expect(page.locator("#roles-special-panel li", { hasText: "Detective" })).toHaveCount(1);
+  // No horizontal overflow at phone width.
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+  expect(overflow).toBe(false);
+});
+
+test("v0.13: identity chip greets a signed-in player and signs out (AR, 375px)", async ({ page }) => {
+  await page.goto("/ar");
+  // Create a profile through the API and plant its token.
+  const res = await page.request.post("/api/profile", { data: { name: "أحمد التجريبي الطويل" } });
+  if (!res.ok()) throw new Error(`profile create failed: ${res.status()} ${await res.text()}`);
+  expect(res.ok()).toBeTruthy();
+  const { profileToken } = await res.json();
+  await page.evaluate((tk) => localStorage.setItem("mafia:profile", tk), profileToken);
+  await page.reload();
+  const chip = page.getByRole("button", { name: /مرحباً، أحمد/ });
+  await expect(chip).toBeVisible();
+  await chip.click();
+  await page.getByRole("menuitem", { name: "تسجيل الخروج" }).click();
+  await expect(page.getByRole("link", { name: /سجّل الدخول أو اختر ملفاً/ })).toBeVisible();
 });

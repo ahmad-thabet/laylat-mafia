@@ -486,7 +486,7 @@ export const setupSchema = z.object({
   silent: z.boolean(),
   specialMafia: z.boolean(),
   cards: z.object({ detective: z.boolean(), doctor: z.boolean(), sniper: z.boolean(), bomber: z.boolean() }),
-  doctorBlocksSniper: z.boolean(),
+  doctorBlocksSniper: z.boolean().default(false), // optional for legacy (pre-v0.11) clients
   sniperShots: z.number().int().min(1).max(SNIPER_SHOTS_MAX).optional(),
 });
 

@@ -6,6 +6,7 @@ import { useErrorText } from "@/lib/use-error";
 import { deriveCounts, MAX_ROLES, suggestSetup, type Setup } from "@/lib/game-logic";
 import { roleName, type AdminRole, type AdminState, type Team } from "@/lib/types";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { CollapsibleSection } from "./common";
 
 type Draft = Omit<AdminRole, "id"> & { id?: string; _k: string };
 
@@ -48,6 +49,9 @@ export function RoleManager({
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [shots, setShots] = useState(data.sniperShots);
+  const [openSec, setOpenSec] = useState<Record<string, boolean>>({});
+  const secOpen = (k: string) => openSec[k] ?? false;
+  const setSec = (k: string, v: boolean) => setOpenSec((o) => ({ ...o, [k]: v }));
 
   const counts = useMemo(() => deriveCounts(setup, draft), [setup, draft]);
   const shown = useMemo(() => draft.map((r) => (counts && r.key in counts ? { ...r, count: counts[r.key] } : r)), [draft, counts]);
@@ -58,6 +62,9 @@ export function RoleManager({
   const customMafia = shown.filter((r) => r.group === "mafia_special" || (r.key.startsWith("new") && r.team === "mafia"));
   const customCards = shown.filter((r) => (r.group === "special" || r.key.startsWith("new")) && !["detective", "doctor", "sniper", "bomber"].includes(r.key) && r.team === "citizens");
   const cardKeys = ["detective", "doctor", "sniper", "bomber"] as const;
+  const onCards = cardKeys.filter((k) => setup.cards[k]);
+  const specialCount = onCards.reduce((n, k) => n + (byKey(k)?.count ?? 0), 0) + customCards.reduce((n, r) => n + r.count, 0);
+  const incompleteRole = draft.find((r) => !r.nameEn.trim() || !r.nameAr.trim() || !r.descriptionEn.trim() || !r.descriptionAr.trim());
 
   const changeSetup = (p: Partial<Setup>) => {
     setSaved(false);
@@ -86,6 +93,9 @@ export function RoleManager({
   };
 
   const save = async () => {
+    // T2: the first error auto-expands its section on save.
+    if (!counts) setSec("mafia", true);
+    else if (incompleteRole) setSec(incompleteRole.team === "mafia" ? "mafia" : "special", true);
     setBusy(true);
     setError(null);
     try {
@@ -217,7 +227,7 @@ export function RoleManager({
         </div>
 
         <div className={`panel flex items-center justify-between ${total <= players ? "border-green-700" : "border-amber-600"}`} role="status">
-          <span>{t("deckVsPlayers", { deck: total, players })}</span>
+          <span>{t("summaryBar", { deck: total, players })}</span>
           <span className={total <= players ? "text-green-300" : "text-amber-300"}>{total <= players ? t("match") : t("mismatch")}</span>
         </div>
         {locked && <p className="text-sm text-amber-300">{t("locked")}</p>}
@@ -227,9 +237,10 @@ export function RoleManager({
           </div>
         )}
 
-        <section className="space-y-3" aria-label={t("sectionMafia")}>
-          <h3 className="text-xl font-black text-red-300">🔪 {t("sectionMafia")}</h3>
-          <div className="panel space-y-1">
+        <CollapsibleSection id="roles-mafia" title={`🔪 ${t("sectionMafia")}`} summary={String(setup.mafiaCount)}
+          badge={!counts ? <span className="rounded-full bg-red-900/70 px-2 py-0.5 text-xs text-red-100">{t("sectionError")}</span> : undefined}
+          open={secOpen("mafia")} onToggle={(v) => setSec("mafia", v)}>
+          <div className="panel space-y-1" aria-label={t("mafiaSize")}>
             <div className="flex items-center justify-between gap-3">
               <span className="font-semibold">{t("mafiaCount")}</span>
               {!locked ? (
@@ -238,13 +249,15 @@ export function RoleManager({
                 <span className="text-xl font-black">{setup.mafiaCount}</span>
               )}
             </div>
-            <Toggle checked={setup.boss} onChange={(v) => changeSetup({ boss: v })} label={t("bossToggle")} />
-            <Toggle checked={setup.silent} onChange={(v) => changeSetup({ silent: v })} label={t("silentToggle")} />
-            <Toggle checked={setup.specialMafia} onChange={(v) => changeSetup({ specialMafia: v })} label={t("specialMafiaToggle")} />
             <p className="text-sm text-muted" role="status">
               {counts ? t("mafiaSummary", { boss: counts.boss ?? 0, silent: counts.silent_mafia ?? 0, plain: counts.mafia ?? 0 }) : <span className="text-amber-300">{t("mafiaTooLow")}</span>}
             </p>
-            <p className="text-xs text-muted">{t("plainMafiaNote")}</p>
+          </div>
+          <div className="space-y-1" aria-label={t("mafiaRoles")}>
+          <div className="panel space-y-1">
+            <Toggle checked={setup.boss} onChange={(v) => changeSetup({ boss: v })} label={t("bossToggle")} />
+            <Toggle checked={setup.silent} onChange={(v) => changeSetup({ silent: v })} label={t("silentToggle")} />
+            <Toggle checked={setup.specialMafia} onChange={(v) => changeSetup({ specialMafia: v })} label={t("specialMafiaToggle")} />
           </div>
           <ul className="space-y-3">
             {(["boss", "silent_mafia", "mafia"] as const).map((k) => {
@@ -256,25 +269,38 @@ export function RoleManager({
           {!locked && setup.specialMafia && (
             <button type="button" className="btn btn-ghost w-full" onClick={() => addCustom("mafia")} disabled={draft.length >= MAX_ROLES}>{t("addSpecialMafia")}</button>
           )}
-        </section>
+          </div>
+          <p className="text-xs text-muted" aria-label={t("succession")}>{t("plainMafiaNote")}</p>
+        </CollapsibleSection>
 
-        <section className="space-y-3" aria-label={t("sectionSpecial")}>
-          <h3 className="text-xl font-black text-gold-soft">🃏 {t("sectionSpecial")}</h3>
-          <ul className="space-y-3">
+        <CollapsibleSection id="roles-special" title={`🃏 ${t("sectionSpecial")}`} summary={t("chipsSummary", { on: onCards.length, total: cardKeys.length, cards: specialCount })}
+          badge={incompleteRole && incompleteRole.team !== "mafia" ? <span className="rounded-full bg-red-900/70 px-2 py-0.5 text-xs text-red-100">{t("sectionError")}</span> : undefined}
+          open={secOpen("special")} onToggle={(v) => setSec("special", v)}>
+          <div className="flex flex-wrap gap-2" role="group" aria-label={t("chipsLabel")}>
             {cardKeys.map((k) => {
               const r = byKey(k);
               if (!r) return null;
+              const on = setup.cards[k];
+              return (
+                <button key={k} type="button" aria-pressed={on} disabled={locked}
+                  onClick={() => changeSetup({ cards: { ...setup.cards, [k]: !on } })}
+                  className={`min-h-12 rounded-full border-2 px-4 font-semibold ${on ? "border-gold bg-gold/15 text-gold-soft" : "border-line text-muted"}`}>
+                  {r.emoji} {nameOf(r)}
+                </button>
+              );
+            })}
+          </div>
+          <ul className="space-y-3">
+            {cardKeys.map((k) => {
+              const r = byKey(k);
+              if (!r || !setup.cards[k]) return null;
               return (
                 <div key={k} className="space-y-2">
-                  <div className="panel"><Toggle checked={setup.cards[k]} onChange={(v) => changeSetup({ cards: { ...setup.cards, [k]: v } })} label={t("cardInGame", { name: `${r.emoji} ${nameOf(r)}` })} /></div>
-                  {k === "sniper" && setup.cards.sniper && !locked && (
+                  {k === "sniper" && !locked && (
                     <div className="panel flex items-center justify-between gap-3" role="group" aria-label={t("sniperShotsLabel")}>
                       <span className="font-semibold">🎯 {t("sniperShots")}</span>
                       <Stepper value={shots} label={t("sniperShotsLabel")} onMinus={() => { setSaved(false); setShots((n) => Math.max(1, n - 1)); }} onPlus={() => { setSaved(false); setShots((n) => Math.min(5, n + 1)); }} />
                     </div>
-                  )}
-                  {k === "doctor" && setup.cards.doctor && (
-                    <div className="panel"><Toggle checked={setup.doctorBlocksSniper} onChange={(v) => changeSetup({ doctorBlocksSniper: v })} label={t("doctorBlocks")} /></div>
                   )}
                   {editor(r, false, false)}
                 </div>
@@ -285,12 +311,21 @@ export function RoleManager({
           {!locked && (
             <button type="button" className="btn btn-ghost w-full" onClick={() => addCustom("citizens")} disabled={draft.length >= MAX_ROLES}>{t("addCard")}</button>
           )}
-        </section>
+        </CollapsibleSection>
 
-        <section aria-label={t("sectionCitizens")}>
-          <h3 className="mb-2 text-xl font-black text-gold-soft">🏠 {t("sectionCitizens")}</h3>
+        <CollapsibleSection id="roles-citizens" title={`🏠 ${t("sectionCitizens")}`} summary={String(citizens)}
+          open={secOpen("citizens")} onToggle={(v) => setSec("citizens", v)}>
           <p className="panel text-center font-bold">👥 {t("citizensAuto", { count: citizens })}</p>
-        </section>
+        </CollapsibleSection>
+
+        {setup.cards.doctor && setup.cards.sniper ? (
+          <div className="panel space-y-1" aria-label={t("rules")}>
+            <h3 className="font-bold text-gold-soft">{t("rules")}</h3>
+            {setup.cards.doctor && setup.cards.sniper && (
+              <Toggle checked={setup.doctorBlocksSniper} onChange={(v) => changeSetup({ doctorBlocksSniper: v })} label={t("doctorBlocks")} />
+            )}
+          </div>
+        ) : null}
 
         {!locked && (
           <div className="flex gap-2">
