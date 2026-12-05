@@ -95,7 +95,7 @@ export function JoinForm({ code, onJoined }: { code: string; onJoined: () => voi
             <span>{tp("joinSave")}</span>
           </label>
           <p className="text-xs text-muted">
-            {profile ? `${profile.avatar} ${tp("joinAs", { name: profile.name })}. ` : ""}
+            {profile ? <><span className="emoji-font">{profile.avatar}</span> {tp("joinAs", { name: profile.name })}. </> : ""}
             {tp("joinNote")}{" "}
             <Link href="/profile" className="underline">
               {tp("link")}

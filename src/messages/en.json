@@ -379,7 +379,18 @@
     "joinAs": "Playing as {name}",
     "joinNote": "Your name and results are kept on a profile on this phone. See \"My profile\" for details.",
     "back": "Back",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "emojiGroup_faces": "Faces",
+    "emojiGroup_animals": "Animals",
+    "emojiGroup_objects": "Objects",
+    "emojiGroup_symbols": "Symbols",
+    "otherEmoji": "Other emoji",
+    "useEmoji": "Use this emoji",
+    "emojiPreview": "Preview",
+    "emojiNotEmoji": "That's not an emoji",
+    "emojiOneOnly": "Use exactly one emoji",
+    "emojiOldPhones": "May not appear on older phones",
+    "currentEmoji": "Current"
   },
   "admin": {
     "title": "Admin",

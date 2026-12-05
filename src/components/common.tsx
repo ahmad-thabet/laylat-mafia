@@ -80,7 +80,7 @@ export function CollapsibleSection({
           <span aria-hidden className={`inline-block transition-transform motion-reduce:transition-none ${isOpen ? "rotate-90" : "rtl:-scale-x-100"}`}>
             ▸
           </span>
-          <span className="min-w-0 flex-1 truncate font-bold">{title}</span>
+          <span className="min-w-0 flex-1 text-start font-bold leading-snug">{title}</span>
           {badge}
           {summary ? (
             <span aria-hidden className="shrink-0 text-xs font-normal text-muted">

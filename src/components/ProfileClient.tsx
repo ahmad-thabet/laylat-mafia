@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { apiFetch, clearToken, profileKey, readToken, recoveryPendingKey, writeToken } from "@/lib/client";
 import { useErrorText } from "@/lib/use-error";
-import { AVATARS } from "@/lib/avatars";
+import { EmojiPicker } from "./EmojiPicker";
 import { ConfirmDialog } from "./ConfirmDialog";
 
 type Role = { key: string; nameEn: string; nameAr: string; emoji: string };
@@ -177,20 +177,7 @@ export function ProfileClient() {
 
           <section className="panel space-y-3">
             <p className="text-sm text-muted">{t("avatar")}</p>
-            <div className="grid grid-cols-8 gap-1">
-              {AVATARS.map((a) => (
-                <button
-                  key={a}
-                  type="button"
-                  aria-label={a}
-                  aria-pressed={data.profile.avatar === a}
-                  onClick={() => void patch({ avatar: a })}
-                  className={`min-h-10 rounded-lg text-2xl ${data.profile.avatar === a ? "bg-gold/30 ring-2 ring-gold" : ""}`}
-                >
-                  {a}
-                </button>
-              ))}
-            </div>
+            <EmojiPicker value={data.profile.avatar} onPick={(a) => void patch({ avatar: a })} />
             <label className="block">
               <span className="mb-1 block text-sm text-muted">{t("nameLabel")}</span>
               <div className="flex gap-3">

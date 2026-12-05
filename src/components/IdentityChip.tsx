@@ -45,7 +45,7 @@ export function IdentityChip() {
         onClick={() => setMenu((m) => !m)}
         className="panel flex min-h-12 w-full items-center gap-2"
       >
-        <span aria-hidden className="text-xl">
+        <span aria-hidden className="emoji-font text-xl">
           {me.avatar}
         </span>
         <span dir="auto" className="truncate font-bold" style={{ unicodeBidi: "plaintext" }}>

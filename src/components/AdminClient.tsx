@@ -168,7 +168,7 @@ export function AdminClient() {
                 <li key={r.id} className="flex items-center justify-between gap-2 rounded-xl bg-navy px-3 py-2">
                   <span className="min-w-0">
                     <span className="block truncate font-semibold">
-                      {r.avatar} {r.name}
+                      <span className="emoji-font">{r.avatar}</span> {r.name}
                     </span>
                     <span className="block text-xs text-muted">
                       {r.wins}/{r.games} · {fmt(r.lastSeenAt, locale)}
@@ -221,7 +221,7 @@ export function AdminClient() {
           </button>
           <section className="panel space-y-2">
             <h2 className="text-lg font-bold">
-              {detail.profile.avatar} {detail.profile.name}
+              <span className="emoji-font">{detail.profile.avatar}</span> {detail.profile.name}
             </h2>
             <p className="text-xs text-muted">
               {t("created")}: {fmt(detail.profile.createdAt, locale)} · {t("lastSeen")}: {fmt(detail.profile.lastSeenAt, locale)}

@@ -379,7 +379,18 @@
     "joinAs": "تلعب باسم {name}",
     "joinNote": "يُحفظ اسمك ونتائجك في ملف على هذا الهاتف. التفاصيل في \"ملفي\".",
     "back": "رجوع",
-    "signOut": "تسجيل الخروج"
+    "signOut": "تسجيل الخروج",
+    "emojiGroup_faces": "وجوه",
+    "emojiGroup_animals": "حيوانات",
+    "emojiGroup_objects": "أدوات",
+    "emojiGroup_symbols": "رموز",
+    "otherEmoji": "رمز آخر",
+    "useEmoji": "استعمل هذا الرمز",
+    "emojiPreview": "معاينة",
+    "emojiNotEmoji": "هذا ليس رمزاً تعبيرياً",
+    "emojiOneOnly": "استعمل رمزاً تعبيرياً واحداً فقط",
+    "emojiOldPhones": "قد لا يظهر على الهواتف القديمة",
+    "currentEmoji": "الحالية"
   },
   "admin": {
     "title": "لوحة الإدارة",
