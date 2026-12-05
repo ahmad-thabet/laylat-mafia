@@ -43,6 +43,7 @@ Regenerate them with `node scripts/screenshots.mjs http://localhost:3100` while 
 ## Features
 
 - Storyteller creates a game, players join by QR code or 4-character code and see a secret role card.
+- Night order and log (v0.11): a wake-order editor with groups (roles in one group wake together), one log entry per acting player, then **Commit**. The engine resolves the night and only the Storyteller sees the result. Undo until the day starts.
 - Roles in three sections: **Mafia** (number of mafia, Boss who kills, Silent mafia who silences, plain mafia who take over, optional special mafia types), **Special cards** (Detective, Doctor, Sniper, Suicide bomber, plus custom bilingual cards, each in or out) and **Citizens** (automatic, everyone left). Save and load a preset on the device.
 - Night script, alive/dead tracking, automatic win detection, new round without rejoining.
 - The Storyteller can end and delete a game from the lobby (for example one created by mistake).
@@ -51,7 +52,7 @@ Regenerate them with `node scripts/screenshots.mjs http://localhost:3100` while 
 
 ## Help page
 
-`/ar/help` and `/en/help` (linked from the home page) explain every non-admin action in 10 steps. Arabic and English have annotated 375px screenshots in `public/help/ar/` and `public/help/en/`; regenerate with `node scripts/help-screenshots.mjs http://localhost:3100 ar|en` against a running local app.
+`/ar/help` and `/en/help` (linked from the home page) explain every non-admin action in 11 steps. Arabic and English have annotated 375px screenshots in `public/help/ar/` and `public/help/en/`; regenerate with `node scripts/help-screenshots.mjs http://localhost:3100 ar|en` against a running local app.
 
 ## Setup
 
@@ -87,7 +88,7 @@ Local development without a database: set `DATABASE_URL=pglite:memory` (or `pgli
 
 ## How the game works
 
-Roles come in three sections (Mafia, Special cards, Citizens). All mafia types count as Mafia. Duties: the Boss does the killing, the Silent mafia does the silencing. Without a Boss a random mafia member kills. A lone mafia member holds every duty that is switched on. When a duty holder is out (vote, night kill, sniper, bomber or kick) a random alive plain or special mafia takes the duty, and his phone card changes at once with a banner. If none is left the duty is lost. The Silent mafia silences one player per round (cleared at night). The Sniper has a configurable number of shots per game: a hit on Mafia keeps him in, any other hit eliminates him too. When the Storyteller marks a Suicide bomber eliminated, the app asks who he takes with him. Citizens win when no Mafia are alive; Mafia win when alive Mafia >= alive non-Mafia (checked after every alive/dead or kick change). The Storyteller resolves night and day by hand, the app tracks state, reads the night script and detects the win. Marking a player alive again after a win undoes it and resumes the round.
+Roles come in three sections (Mafia, Special cards, Citizens). All mafia types count as Mafia. Duties: the Boss does the killing, the Silent mafia does the silencing. Without a Boss a random mafia member kills. A lone mafia member holds every duty that is switched on. When a duty holder is out (vote, night kill, sniper, bomber or kick) a random alive plain or special mafia takes the duty, and his phone card changes at once with a banner. If none is left the duty is lost. The Silent mafia silences one player per round (cleared at night). The Sniper has a configurable number of shots per game: a hit on Mafia keeps him in, any other hit eliminates him too. When the Storyteller marks a Suicide bomber eliminated, the app asks who he takes with him. Citizens win when no Mafia are alive; Mafia win when alive Mafia >= alive non-Mafia (checked after every alive/dead or kick change). Night: the Storyteller logs one entry per acting player (a lone mafia member can both kill and silence) and presses Commit. Effect order: 1 protect, 2 kill (blocked if the target is protected), 3 silence, 4 sniper shot, 5 detective check. All night actions are simultaneous, so an actor who dies in the same commit still counts. Two kills on one target are one death. The Doctor may protect himself or a silenced player, but not the same player two nights in a row (the Storyteller can override). The Sniper hits a protected target unless the per-game option "doctor protects from the sniper" is on; a hit on a non-mafia player kills the target and the sniper. The detective result, saves and the log are shown to the Storyteller only. Silence applies to the next day. Undo restores the state before the commit, until the day starts (switching to day locks the night; the explicit reveal arrives with the TV screen in v0.12). Custom mafia roles have no engine power: their text is for the players and the Storyteller. Day (vote, bomber) is still resolved by hand. The app tracks state, reads the script and detects the win. Marking a player alive again after a win undoes it and resumes the round.
 
 Secrecy: `/api/games/[code]/me` returns only the caller's own role. Only `/admin` returns every role. A test checks this.
 
@@ -97,7 +98,7 @@ Secrecy: `/api/games/[code]/me` returns only the caller's own role. Only `/admin
 - **Tests and local dev DB**: PGlite behind the same Drizzle schema. Production uses the Neon serverless `Pool` (supports transactions).
 - **Citizens are automatic**: the Citizen role cannot be deleted or counted, it fills every seat that has no special card.
 - **Sniper miss**: the target is eliminated and so is the Sniper (assumption, easy to change).
-- **Silent mafia** wakes in its own night step right after the Mafia step (until wake groups arrive in v0.11). The successor of a duty is random among alive plain or special mafia, and prefers one with no duty.
+- **Wake groups**: all mafia wake together in one group ("mafia"); every other night role is its own group by default. Groups can be merged and reordered at any time. Dead or absent roles are skipped and a group with nobody alive is hidden. The successor of a duty is random among alive plain or special mafia, and prefers one with no duty.
 - **Mafia section**: the mafia number includes Boss, Silent mafia and special mafia; the rest are plain mafia. A mafia number too small for the chosen types is rejected.
 - **Doctor protects from the Sniper** is stored in the setup now and takes effect with the night log in v0.11.
 - **Role changes**: structure (counts, add, delete, team, emoji) only between rounds. Names and descriptions stay editable during a round.
@@ -112,6 +113,7 @@ Secrecy: `/api/games/[code]/me` returns only the caller's own role. Only `/admin
 [GitHub Actions](.github/workflows/ci.yml) runs when a release branch is merged into `main` (and on pull requests into `main`): typecheck, unit and API tests, then the build and the full game scenarios in a real browser. Actions are free for this public repository.
 
 - `pnpm test:sim`: multiplayer simulation. Eight players in separate browser sessions plus the Storyteller play a whole game (deal, night script, silence, sniper, bomber, win, new round). It runs in CI on every PR and push to main.
+- `pnpm test` also covers the night engine (`resolveNight`, 26 cases for every effect rule with the doctor-blocks-sniper option off and on), wake groups, the night log API (log, edit, delete, commit, double commit, undo, locking, permissions, doctor repeat) and a secrecy test that player payloads carry no night data.
 - `pnpm test`: full game scenarios over the API (three rounds, both wins, kicks, restart, ending a game from the lobby), code generation, deck suggestion, dealing and shuffle distribution, win check cases, token hashing, and API tests covering the full lifecycle, duplicate names, 304s, kicks, custom roles, the cron route and the `/me` secrecy rule.
 - `pnpm test:e2e`: Playwright at 375px. Create, three players join, deal, reveal, mark the Mafia dead, win on every screen, new round. Plus checks that Arabic opens by default, the language choice is remembered, and a game can be ended from the lobby. Needs `npx playwright install chromium` once.
 

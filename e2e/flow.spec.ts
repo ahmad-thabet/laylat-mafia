@@ -189,7 +189,7 @@ test("v0.8: help page opens from the home page (AR with annotated screenshots, E
   await expect(page).toHaveURL(/\/ar\/help$/);
   await expect(page.getByRole("heading", { name: "دليل الاستخدام", level: 1 })).toBeVisible();
   const imgs = page.locator("main img, img[alt]").filter({ hasNot: page.locator("svg") });
-  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(10);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(11);
   const first = page.getByRole("img", { name: /البداية/ });
   await first.scrollIntoViewIfNeeded();
   await expect.poll(async () => first.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(300);
@@ -197,7 +197,7 @@ test("v0.8: help page opens from the home page (AR with annotated screenshots, E
   await page.goto("/en/help");
   await expect(page.getByRole("heading", { name: "User guide", level: 1 })).toBeVisible();
   const enImgs = page.locator('img[src^="/help/en/"]');
-  await expect(enImgs).toHaveCount(10);
+  await expect(enImgs).toHaveCount(11);
   const enFirst = enImgs.first();
   await enFirst.scrollIntoViewIfNeeded();
   await expect.poll(async () => enFirst.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(300);
@@ -221,4 +221,35 @@ test("v0.10: Arabic roles dialog has the three sections and the mafia choices (R
   // No horizontal overflow at phone width
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
   expect(overflow).toBe(false);
+});
+
+test("v0.11: Arabic wake-order editor and night log (RTL, 375px)", async ({ browser, page }) => {
+  test.setTimeout(120_000);
+  await page.goto("/ar/create");
+  await page.getByLabel("اسمك (الراوي)").fill("Host");
+  await page.getByRole("button", { name: "إنشاء اللعبة" }).click();
+  await expect(page).toHaveURL(/\/ar\/g\/[A-Z2-9]{4}$/);
+  const url = page.url();
+  for (const n of ["ليلى", "عمر", "سارة"]) {
+    const ctx = await browser.newContext({ viewport: { width: 375, height: 760 } });
+    const p = await ctx.newPage();
+    await p.goto(url);
+    await p.getByLabel("اسمك").fill(n);
+    await p.getByRole("button", { name: "انضمام", exact: true }).click();
+  }
+  await expect(page.getByRole("list").first()).toContainText("سارة", { timeout: 15_000 });
+  // wake order: move the second group up, then merge it with the next
+  await page.getByTestId("wake-order").locator("summary").click();
+  const items = page.getByTestId("wake-order").locator("ol > li");
+  const firstBefore = await items.first().innerText();
+  await items.nth(1).getByRole("button", { name: "للأعلى" }).click();
+  await expect.poll(async () => items.first().innerText()).not.toBe(firstBefore);
+  await items.first().getByRole("button", { name: "تستيقظ مع التالي" }).click();
+  await expect(items.first()).toContainText("+");
+  await page.getByRole("button", { name: "ابدأ الجولة" }).click();
+  const ok = page.getByRole("dialog").getByRole("button", { name: "تأكيد" });
+  if (await ok.isVisible().catch(() => false)) await ok.click();
+  await expect(page.getByTestId("night-log")).toBeVisible();
+  await expect(page.getByRole("button", { name: "تثبيت" })).toBeDisabled();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
 });

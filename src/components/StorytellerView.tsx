@@ -10,6 +10,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { CodeBig, QRPanel } from "./QRPanel";
 import { OfflineBanner, PlayerList } from "./common";
 import { RoleManager } from "./RoleManager";
+import { NightPanel, WakeOrderEditor, wakeLabel } from "./NightPanel";
 
 type Confirm = { message: string; danger?: boolean; run: () => void } | null;
 
@@ -28,7 +29,7 @@ export function StorytellerView({ code, token, onInvalid }: { code: string; toke
     async (path: string, body?: unknown, method = "POST") => {
       setActionError(null);
       try {
-        await apiFetch(`/api/games/${code}/admin/${path}`, { method, token, body: body ?? {} });
+        await apiFetch(path.startsWith("/") ? `/api/games/${code}${path}` : `/api/games/${code}/admin/${path}`, { method, token, body: body ?? {} });
         await mutate();
         return true;
       } catch (e) {
@@ -162,6 +163,7 @@ function Lobby({
           {t("manageRoles")}
         </button>
       </section>
+      <WakeOrderEditor data={data} act={act} />
       <p className="text-center text-sm text-muted">{n < MIN_PLAYERS_HARD ? t("needMore") : t("hint")}</p>
       <button type="button" className="btn btn-gold w-full text-lg" disabled={n < MIN_PLAYERS_HARD || starting} onClick={onStart}>
         {starting ? t("starting") : t("startRound")}
@@ -174,22 +176,20 @@ function Lobby({
   );
 }
 
-function scriptSteps(data: AdminState, phase: "night" | "day", t: ReturnType<typeof useTranslations>, locale: string) {
+function scriptSteps(data: AdminState, phase: "night" | "day", t: ReturnType<typeof useTranslations>, locale: string, td: ReturnType<typeof useTranslations>) {
   if (phase === "day") return [t("dayAnnounce"), t("dayDiscuss"), t("dayVote"), t("dayDone")];
-  const present = new Set(data.players.map((p) => p.role?.id).filter(Boolean));
-  const mafiaPresent = data.roles.some((r) => r.team === "mafia" && present.has(r.id));
-  const silentDuty = data.players.some((p) => p.alive && (p.duty === "silence" || p.duty === "both"));
-  const waking = data.roles
-    .filter((r) => r.wakesAtNight && present.has(r.id) && !(r.key === "mafia"))
-    .sort((a, b) => (a.nightOrder ?? 99) - (b.nightOrder ?? 99));
-  const std = (k: string) => ["mafia", "silent_mafia", "detective", "doctor", "sniper"].includes(k);
+  const std = (k: string) => ["mafia", "detective", "doctor", "sniper"].includes(k);
   const steps = [t("everyoneClose")];
-  if (mafiaPresent) steps.push(t("mafiaWake"), t("mafiaSleep"));
-  if (silentDuty && !waking.some((r) => r.key === "silent_mafia")) steps.push(t("silent_mafiaWake"), t("silent_mafiaSleep"));
-  for (const r of waking) {
-    const name = roleName(r, locale);
-    steps.push(std(r.key) ? t(`${r.key}Wake`) : t("wake", { role: name }));
-    steps.push(std(r.key) ? t(`${r.key}Sleep`) : t("sleep", { role: name }));
+  for (const g of data.wakeGroups) {
+    if (g.length === 1) {
+      const k = g[0];
+      const name = wakeLabel(data, k, td, locale);
+      steps.push(std(k) ? t(`${k}Wake`) : t("wake", { role: name }));
+      steps.push(std(k) ? t(`${k}Sleep`) : t("sleep", { role: name }));
+    } else {
+      const roles = g.map((k) => wakeLabel(data, k, td, locale)).join(", ");
+      steps.push(t("groupWake", { roles }), t("groupSleep", { roles }));
+    }
   }
   steps.push(t("everyoneOpen"));
   return steps;
@@ -213,8 +213,8 @@ function Dashboard({ data, act, ask }: { data: AdminState; act: Act; ask: Ask })
   useEffect(() => setStep(0), [phase, round]);
 
   const steps = useMemo(
-    () => (phase === "night" || phase === "day" ? scriptSteps(data, phase, ts, locale) : []),
-    [data, phase, ts, locale],
+    () => (phase === "night" || phase === "day" ? scriptSteps(data, phase, ts, locale, t) : []),
+    [data, phase, ts, locale, t],
   );
 
   const toggleAlive = async (p: AdminPlayer, alive: boolean) => {
@@ -301,6 +301,9 @@ function Dashboard({ data, act, ask }: { data: AdminState; act: Act; ask: Ask })
           </div>
         </section>
       )}
+
+      {!winner && phase === "night" && <NightPanel data={data} act={act} ask={ask} />}
+      {!winner && (phase === "night" || phase === "day") && <WakeOrderEditor data={data} act={act} />}
 
       {!winner && steps.length > 0 && (
         <section className="panel" aria-label={t("script")}>

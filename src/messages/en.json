@@ -174,12 +174,48 @@
     "noSniper": "No sniper with shots left",
     "duty_kill": "Does the killing",
     "duty_silence": "Does the silencing",
-    "duty_both": "Kills and silences"
+    "duty_both": "Kills and silences",
+    "night": "Night log",
+    "wakeOrder": "Wake order",
+    "wakeOrderHint": "Roles in one group wake together. Use the arrows to reorder.",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "mergeNext": "Wake with next",
+    "split": "Separate",
+    "groupMafia": "Mafia",
+    "skip": "Skip",
+    "skipped": "Skipped",
+    "pickTargetFor": "Choose a target",
+    "commit": "Commit",
+    "commitHint": "Resolve the night with these entries.",
+    "commitMissing": "Log or skip every action first.",
+    "undo": "Undo commit",
+    "undoHint": "Restore the state before the commit.",
+    "nightResult": "Night result (only you see this)",
+    "deathsNone": "Nobody died.",
+    "died": "{name} died",
+    "diedKill": "{name} was killed",
+    "diedShot": "{name} was shot",
+    "diedMiss": "{name} was shot by mistake and the sniper is out too",
+    "silencedTonight": "{name} is silenced for the day",
+    "savedBy": "{name} was saved",
+    "detectiveSays": "{name} checked {target}: {answer}",
+    "isMafia": "Mafia",
+    "notMafia": "Not mafia",
+    "repeatWarn": "The doctor protected this player last night.",
+    "repeatOverride": "Use anyway",
+    "slot_kill": "Kill",
+    "slot_silence": "Silence",
+    "slot_protect": "Protect",
+    "slot_check": "Check",
+    "slot_shoot": "Shoot",
+    "blocked": "{name}'s shot was blocked by the doctor",
+    "lockedNote": "Locked after the day starts."
   },
   "script": {
     "everyoneClose": "Everyone, close your eyes.",
     "wake": "{role}, wake up and do your action.",
-    "mafiaWake": "Mafia, wake up. The one who does the killing silently chooses a victim.",
+    "mafiaWake": "Mafia, wake up. The ones with a duty act silently: the killer picks the victim and the silencer picks who to silence.",
     "detectiveWake": "Detective, wake up and check one player.",
     "doctorWake": "Doctor, wake up and protect one player.",
     "sleep": "{role}, close your eyes.",
@@ -194,7 +230,9 @@
     "silent_mafiaWake": "Silent mafia, wake up and silently choose a player to silence.",
     "silent_mafiaSleep": "Silent mafia, close your eyes.",
     "sniperWake": "Sniper, wake up. Shoot one player or pass.",
-    "sniperSleep": "Sniper, close your eyes."
+    "sniperSleep": "Sniper, close your eyes.",
+    "groupWake": "{roles}, wake up together and do your actions.",
+    "groupSleep": "{roles}, close your eyes."
   },
   "roles": {
     "title": "Roles and deck",
@@ -277,7 +315,14 @@
     "ALREADY_OUT": "That player is already out.",
     "NO_SHOTS_LEFT": "The Sniper has no shots left.",
     "PLAYER_NOT_FOUND": "Player not found.",
-    "MAFIA_COUNT_TOO_LOW": "The mafia number is smaller than the chosen mafia types."
+    "MAFIA_COUNT_TOO_LOW": "The mafia number is smaller than the chosen mafia types.",
+    "NOT_NIGHT": "The night log only works during the night.",
+    "NOT_AN_ACTOR": "That player has no such action tonight.",
+    "INVALID_TARGET": "That target is not allowed.",
+    "DOCTOR_REPEAT": "The doctor cannot protect the same player two nights in a row.",
+    "NIGHT_LOCKED": "This night is already committed.",
+    "NIGHT_INCOMPLETE": "Every acting player needs an entry or a skip.",
+    "NOTHING_TO_UNDO": "There is no committed night to undo."
   },
   "profile": {
     "title": "My profile",
@@ -403,10 +448,10 @@
         "title": "5. The Storyteller dashboard",
         "text": "After the start the Storyteller sees everyone's role and runs the round.",
         "points": [
+          "The night log: one card per wake group, in order. Pick a target for each acting player, or Skip.",
           "The script: read it aloud step by step and press Next step.",
-          "Switch to day or night.",
-          "Special actions: the Sniper shoots, the Silent mafia silences a player.",
-          "Each mafia player shows who does the killing and who does the silencing. When one of them is out, a random plain mafia takes the duty.",
+          "Switch to day or night. The day locks the last committed night.",
+          "Each mafia player shows who does the killing and who does the silencing. When one of them is out, a random alive mafia takes the duty.",
           "Switch a player to Eliminated when they are out. When the Suicide bomber goes, the app asks who he takes with him.",
           "When the round ends the app announces the winner. New round redeals roles without rejoining."
         ]
@@ -419,6 +464,7 @@
           "An Alive or Eliminated badge shows at the top.",
           "If a Boss or Silent mafia is out, a plain mafia takes the duty: the card changes at once and a banner says Your role changed.",
           "If you are silenced, a message shows for that round.",
+          "Players see nothing about the night until the Storyteller speaks.",
           "Keep screen on stops the phone from sleeping during play."
         ]
       },
@@ -457,6 +503,16 @@
           "Open My profile on the new phone.",
           "Type the recovery code.",
           "Press Restore and your results come back."
+        ]
+      },
+      {
+        "title": "11. Night order, log and commit",
+        "text": "The Storyteller sets who wakes when, logs what each role did, then commits the night.",
+        "points": [
+          "Wake order: move a group up or down. Roles in one group wake together (Wake with next). Groups with nobody alive are hidden.",
+          "Log: one entry per acting player. The Boss picks the victim, the Silent mafia picks who to silence, the Doctor protects, the Sniper shoots, the Detective checks. Entries can be changed until the commit.",
+          "Commit: the app resolves the night in this order: protect, kill, silence, sniper, detective. Only you see the result, including the detective answer and any save.",
+          "Undo commit restores the state before it, until the day starts."
         ]
       }
     ]

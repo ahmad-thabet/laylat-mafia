@@ -38,6 +38,7 @@ export const games = pgTable(
     winner: winnerEnum("winner"),
     version: integer("version").notNull().default(0),
     sniperShots: integer("sniper_shots").notNull().default(1),
+    wakeOrder: jsonb("wake_order").$type<string[][]>().notNull().default(sql`'[]'::jsonb`),
     setup: jsonb("setup").$type<Setup>().notNull().default(DEFAULT_SETUP),
     createdAt: tz("created_at").notNull().defaultNow(),
     updatedAt: tz("updated_at").notNull().defaultNow(),
@@ -171,4 +172,34 @@ export const rateLimits = pgTable(
     hits: integer("hits").notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.key, t.windowStart] })],
+);
+
+/** One night per row. State: open -> committed -> revealed (locked). `undo` holds the pre-commit snapshot. */
+export const nightRounds = pgTable(
+  "night_rounds",
+  {
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+    gameId: uuid("game_id").notNull().references(() => games.id, { onDelete: "cascade" }),
+    roundId: uuid("round_id").notNull().references(() => rounds.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    state: text("state").$type<"open" | "committed" | "revealed">().notNull().default("open"),
+    committedAt: tz("committed_at"),
+    revealedAt: tz("revealed_at"),
+    result: jsonb("result").$type<unknown>(),
+    undo: jsonb("undo").$type<unknown>(),
+  },
+  (t) => [uniqueIndex("night_rounds_round_number_uq").on(t.roundId, t.number), index("night_rounds_game_idx").on(t.gameId)],
+);
+
+export const nightActions = pgTable(
+  "night_actions",
+  {
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+    nightId: uuid("night_id").notNull().references(() => nightRounds.id, { onDelete: "cascade" }),
+    actorPlayerId: uuid("actor_player_id").notNull().references(() => players.id, { onDelete: "cascade" }),
+    slot: text("slot").notNull(),
+    targetPlayerId: uuid("target_player_id").references(() => players.id, { onDelete: "cascade" }),
+    createdAt: tz("created_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("night_actions_uq").on(t.nightId, t.actorPlayerId, t.slot)],
 );

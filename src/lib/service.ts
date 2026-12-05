@@ -3,8 +3,15 @@ import { z } from "zod";
 import { getDb, schema, type Db } from "@/db";
 import { ApiError } from "./errors";
 import {
+  activeWakeGroups,
   assignDuties,
   checkWin,
+  normalizeWakeOrder,
+  resolveNight,
+  NIGHT_SLOTS,
+  type NightEntry,
+  type NightSlot,
+  type WakeRoleInfo,
   DEFAULT_ROLES,
   DEFAULT_SETUP,
   deriveCounts,
@@ -28,7 +35,7 @@ import { bearer, generateToken, hashToken, verifyToken } from "./tokens";
 import { rateLimit } from "./rate-limit";
 import { clearRoundLog, logRound, profileIdForJoin } from "./profiles";
 
-const { games, players, roles, rounds, assignments } = schema;
+const { games, players, roles, rounds, assignments, nightRounds, nightActions } = schema;
 
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Game = typeof games.$inferSelect;
@@ -300,6 +307,8 @@ export async function adminState(game: Game, db: Db) {
       shotsLeft: r?.key === "sniper" && a ? Math.max(0, game.sniperShots - a.shotsUsed) : null,
     };
   });
+  const night = game.status === "playing" ? await nightView(db, game, rd) : null;
+  const wake = await wakeState(db, game, rd);
   const aliveRows = playerList.filter((p) => p.role && p.alive);
   const aliveMafia = aliveRows.filter((p) => p.role!.team === "mafia").length;
   return {
@@ -314,6 +323,8 @@ export async function adminState(game: Game, db: Db) {
     players: playerList,
     kickedCount: kicked[0].n,
     setup: game.setup,
+    night,
+    ...wake,
     roles: roleRows.map((r) => ({
       ...publicRole(r),
       group: r.group,
@@ -423,6 +434,7 @@ async function dealRound(tx: Tx, game: Game, roundNumber: number) {
   for (const [pid, duty] of assignDuties(mafia, game.setup)) {
     await tx.update(players).set({ mafiaDuty: duty }).where(eq(players.id, pid));
   }
+  await tx.insert(nightRounds).values({ gameId: game.id, roundId: rd.id, number: 1 });
   await tx.update(games).set({ status: "playing", phase: "night", winner: null, currentRound: roundNumber }).where(eq(games.id, game.id));
 }
 
@@ -475,9 +487,278 @@ export const setupSchema = z.object({
   sniperShots: z.number().int().min(1).max(SNIPER_SHOTS_MAX).optional(),
 });
 
+
+// ---------- night log, commit, undo (v0.11) ----------
+
+type NightRow = typeof nightRounds.$inferSelect;
+
+async function latestNight(db: Db | Tx, roundId: string): Promise<NightRow | null> {
+  const [n] = await db.select().from(nightRounds).where(eq(nightRounds.roundId, roundId)).orderBy(desc(nightRounds.number)).limit(1);
+  return n ?? null;
+}
+
+interface RoundPlayer {
+  id: string;
+  name: string;
+  roleKey: string;
+  team: "mafia" | "citizens";
+  alive: boolean;
+  duty: "kill" | "silence" | "both" | null;
+  shotsUsed: number;
+  silenced: boolean;
+}
+
+async function roundPlayers(db: Db | Tx, game: Game, roundId: string): Promise<RoundPlayer[]> {
+  const rows = await db
+    .select({ p: players, a: assignments, r: roles })
+    .from(assignments)
+    .innerJoin(players, eq(players.id, assignments.playerId))
+    .innerJoin(roles, eq(roles.id, assignments.roleId))
+    .where(and(eq(assignments.roundId, roundId), eq(players.gameId, game.id), eq(players.status, "active")));
+  return rows.map((x) => ({
+    id: x.p.id,
+    name: x.p.name,
+    roleKey: x.r.key,
+    team: x.r.team,
+    alive: x.a.alive,
+    duty: x.r.team === "mafia" ? x.p.mafiaDuty : null,
+    shotsUsed: x.a.shotsUsed,
+    silenced: x.a.silenced,
+  }));
+}
+
+/** Who has to act tonight: one slot per acting alive player. */
+function nightSlots(game: Game, ps: RoundPlayer[]) {
+  const out: { slot: NightSlot; actorId: string; actorName: string; roleKey: string }[] = [];
+  const add = (slot: NightSlot, p: RoundPlayer) => out.push({ slot, actorId: p.id, actorName: p.name, roleKey: p.roleKey });
+  for (const p of ps) {
+    if (!p.alive) continue;
+    if (p.team === "mafia" && (p.duty === "kill" || p.duty === "both")) add("kill", p);
+    if (p.team === "mafia" && (p.duty === "silence" || p.duty === "both")) add("silence", p);
+    if (p.roleKey === "doctor") add("protect", p);
+    if (p.roleKey === "sniper" && p.shotsUsed < game.sniperShots) add("shoot", p);
+    if (p.roleKey === "detective") add("check", p);
+  }
+  return out.sort((a, b) => NIGHT_SLOTS.indexOf(a.slot) - NIGHT_SLOTS.indexOf(b.slot));
+}
+
+function roleInfos(rs: Role[], present: Set<string>): WakeRoleInfo[] {
+  return rs.map((r) => ({ key: r.key, team: r.team, wakesAtNight: r.wakesAtNight, nightOrder: r.nightOrder, present: present.has(r.id) }));
+}
+
+export type NightView = Awaited<ReturnType<typeof nightView>>;
+
+/** Storyteller-only view of the current night. Never sent to players or screens. */
+async function nightView(db: Db | Tx, game: Game, rd: typeof rounds.$inferSelect | null) {
+  if (!rd) return null;
+  const night = await latestNight(db, rd.id);
+  if (!night) return null;
+  const ps = await roundPlayers(db, game, rd.id);
+  const entries = await db.select().from(nightActions).where(eq(nightActions.nightId, night.id));
+  const name = (id: string | null) => ps.find((p) => p.id === id)?.name ?? "";
+  const slots = nightSlots(game, ps).map((s) => {
+    const e = entries.find((x) => x.actorPlayerId === s.actorId && x.slot === s.slot);
+    return { ...s, logged: !!e, targetId: e?.targetPlayerId ?? null, targetName: name(e?.targetPlayerId ?? null), skipped: !!e && !e.targetPlayerId };
+  });
+  // Last night's protected player per doctor, for the repeat warning.
+  const prev = await db
+    .select({ a: nightActions })
+    .from(nightActions)
+    .innerJoin(nightRounds, eq(nightRounds.id, nightActions.nightId))
+    .where(and(eq(nightRounds.roundId, rd.id), eq(nightRounds.number, night.number - 1), eq(nightActions.slot, "protect")));
+  const res = night.result as null | {
+    result: ReturnType<typeof resolveNight>;
+  };
+  let result = null;
+  if (res) {
+    const r = res.result;
+    result = {
+      deaths: r.deaths.map((d) => ({ id: d.id, name: name(d.id), cause: d.cause })),
+      silenced: r.silenced.map((id) => ({ id, name: name(id) })),
+      saved: r.saved.map((id) => ({ id, name: name(id) })),
+      shots: r.shots.map((x) => ({ ...x, sniperName: name(x.sniperId), targetName: name(x.targetId) })),
+      detective: r.detective.map((x) => ({ ...x, actorName: name(x.actorId), targetName: name(x.targetId) })),
+    };
+  }
+  return {
+    id: night.id,
+    number: night.number,
+    state: night.state,
+    slots,
+    complete: slots.every((s) => s.logged),
+    lastProtect: prev.map((x) => ({ actorId: x.a.actorPlayerId, targetId: x.a.targetPlayerId })),
+    result,
+    canUndo: night.state === "committed" && game.phase !== "day",
+  };
+}
+
+async function wakeState(db: Db | Tx, game: Game, rd: typeof rounds.$inferSelect | null) {
+  const rs = await db.select().from(roles).where(eq(roles.gameId, game.id)).orderBy(asc(roles.sortOrder));
+  let present = new Set<string>();
+  const alivePresent = new Set<string>();
+  if (rd && game.status === "playing") {
+    const rows = await db
+      .select({ r: roles, a: assignments })
+      .from(assignments)
+      .innerJoin(roles, eq(roles.id, assignments.roleId))
+      .innerJoin(players, eq(players.id, assignments.playerId))
+      .where(and(eq(assignments.roundId, rd.id), eq(players.status, "active")));
+    present = new Set(rows.map((x) => x.r.id));
+    for (const x of rows) {
+      if (!x.a.alive) continue;
+      alivePresent.add(x.r.team === "mafia" ? "mafia" : x.r.key);
+    }
+  } else {
+    for (const r of rs) if (r.count > 0) present.add(r.id);
+    for (const r of rs) if (r.count > 0) alivePresent.add(r.team === "mafia" ? "mafia" : r.key);
+  }
+  const order = normalizeWakeOrder(game.wakeOrder, roleInfos(rs, present));
+  return { wakeOrder: order, wakeGroups: activeWakeGroups(order, alivePresent) };
+}
+
+export const wakeOrderSchema = z.object({ groups: z.array(z.array(z.string().min(1).max(40)).min(1).max(20)).max(20) });
+export const nightActionSchema = z.object({
+  slot: z.enum(["kill", "silence", "protect", "check", "shoot"]),
+  actorId: z.string().uuid(),
+  targetId: z.string().uuid().nullable(),
+  override: z.boolean().optional(),
+});
+export const nightActionDeleteSchema = z.object({ slot: nightActionSchema.shape.slot, actorId: z.string().uuid() });
+
+async function openNight(tx: Tx, g: Game) {
+  if (g.status !== "playing" || g.phase !== "night") throw new ApiError(409, "NOT_NIGHT", "The night log works during the night");
+  const rd = await currentRound(tx, g);
+  if (!rd) throw new ApiError(409, "NO_ACTIVE_ROUND", "No round is running");
+  let n = await latestNight(tx, rd.id);
+  if (!n) {
+    await tx.insert(nightRounds).values({ gameId: g.id, roundId: rd.id, number: 1 });
+    n = (await latestNight(tx, rd.id))!;
+  }
+  if (n.state !== "open") throw new ApiError(409, "NIGHT_LOCKED", "This night is already committed");
+  return { rd, night: n };
+}
+
+const nightActions_ = {
+  putWakeOrder: (req: Request, code: string, input: z.infer<typeof wakeOrderSchema>) =>
+    mutate(req, code, async (tx, g) => {
+      const rd = await currentRound(tx, g);
+      const { wakeOrder } = await wakeState(tx, g, rd);
+      const valid = new Set(wakeOrder.flat());
+      for (const k of input.groups.flat()) if (!valid.has(k)) throw new ApiError(400, "INVALID_INPUT", "Unknown wake key");
+      const rs = await tx.select().from(roles).where(eq(roles.gameId, g.id));
+      const keys = normalizeWakeOrder(input.groups, roleInfos(rs, new Set(rs.map((r) => r.id))));
+      await tx.update(games).set({ wakeOrder: keys }).where(eq(games.id, g.id));
+    }),
+
+  logAction: (req: Request, code: string, input: z.infer<typeof nightActionSchema>) =>
+    mutate(req, code, async (tx, g) => {
+      const { rd, night } = await openNight(tx, g);
+      const ps = await roundPlayers(tx, g, rd.id);
+      const slot = nightSlots(g, ps).find((s) => s.slot === input.slot && s.actorId === input.actorId);
+      if (!slot) throw new ApiError(400, "NOT_AN_ACTOR", "That player has no such action tonight");
+      if (input.targetId) {
+        const t = ps.find((p) => p.id === input.targetId);
+        if (!t) throw new ApiError(404, "PLAYER_NOT_FOUND", "Player not found");
+        if (!t.alive) throw new ApiError(409, "ALREADY_OUT", "That player is already out");
+        if ((input.slot === "shoot" || input.slot === "check") && input.targetId === input.actorId) {
+          throw new ApiError(400, "INVALID_TARGET", "A player cannot target himself with this action");
+        }
+        if (input.slot === "protect" && !input.override) {
+          const prev = await tx
+            .select({ t: nightActions.targetPlayerId })
+            .from(nightActions)
+            .innerJoin(nightRounds, eq(nightRounds.id, nightActions.nightId))
+            .where(and(eq(nightRounds.roundId, rd.id), eq(nightRounds.number, night.number - 1), eq(nightActions.slot, "protect"), eq(nightActions.actorPlayerId, input.actorId)));
+          if (prev[0]?.t === input.targetId) throw new ApiError(409, "DOCTOR_REPEAT", "The doctor cannot protect the same player two nights in a row");
+        }
+      }
+      await tx.delete(nightActions).where(and(eq(nightActions.nightId, night.id), eq(nightActions.actorPlayerId, input.actorId), eq(nightActions.slot, input.slot)));
+      await tx.insert(nightActions).values({ nightId: night.id, actorPlayerId: input.actorId, slot: input.slot, targetPlayerId: input.targetId });
+    }),
+
+  deleteAction: (req: Request, code: string, input: z.infer<typeof nightActionDeleteSchema>) =>
+    mutate(req, code, async (tx, g) => {
+      const { night } = await openNight(tx, g);
+      await tx.delete(nightActions).where(and(eq(nightActions.nightId, night.id), eq(nightActions.actorPlayerId, input.actorId), eq(nightActions.slot, input.slot)));
+    }),
+
+  /** Resolves the logged night: protect, kill, silence, shot, check. Stores a snapshot for undo. */
+  commit: (req: Request, code: string) =>
+    mutate(req, code, async (tx, g) => {
+      const { rd, night } = await openNight(tx, g);
+      const ps = await roundPlayers(tx, g, rd.id);
+      const slots = nightSlots(g, ps);
+      const entries = await tx.select().from(nightActions).where(eq(nightActions.nightId, night.id));
+      const missing = slots.filter((s) => !entries.some((e) => e.actorPlayerId === s.actorId && e.slot === s.slot));
+      if (missing.length) throw new ApiError(409, "NIGHT_INCOMPLETE", "Every acting player needs an entry or a skip");
+      const result = resolveNight(
+        ps.map((p) => ({ id: p.id, team: p.team, alive: p.alive })),
+        entries.map((e) => ({ slot: e.slot as NightSlot, actorId: e.actorPlayerId, targetId: e.targetPlayerId })) as NightEntry[],
+        { doctorBlocksSniper: g.setup.doctorBlocksSniper },
+      );
+      const allPlayers = await tx.select().from(players).where(eq(players.gameId, g.id));
+      const snapshot = {
+        phase: g.phase,
+        winner: g.winner,
+        roundEnded: rd.endedAt !== null,
+        assignments: ps.map((p) => ({ id: p.id, alive: p.alive, silenced: p.silenced, shotsUsed: p.shotsUsed })),
+        duties: allPlayers.map((p) => ({ id: p.id, alive: p.alive, duty: p.mafiaDuty })),
+      };
+      const dead = result.deaths.map((d) => d.id);
+      if (dead.length) {
+        await tx.update(assignments).set({ alive: false }).where(and(eq(assignments.roundId, rd.id), inArray(assignments.playerId, dead)));
+        await tx.update(players).set({ alive: false }).where(inArray(players.id, dead));
+      }
+      await clearSilence(tx, g);
+      if (result.silenced.length) {
+        await tx.update(assignments).set({ silenced: true }).where(and(eq(assignments.roundId, rd.id), inArray(assignments.playerId, result.silenced)));
+      }
+      for (const sh of result.shots) {
+        const row = ps.find((p) => p.id === sh.sniperId)!;
+        await tx
+          .update(assignments)
+          .set({ shotsUsed: row.shotsUsed + 1 })
+          .where(and(eq(assignments.roundId, rd.id), eq(assignments.playerId, sh.sniperId)));
+      }
+      await tx
+        .update(nightRounds)
+        .set({ state: "committed", committedAt: new Date(), result: { result }, undo: snapshot })
+        .where(eq(nightRounds.id, night.id));
+      await recheckWin(tx, g);
+    }),
+
+  /** Restores the state before the commit. Only until the result is announced. */
+  undo: (req: Request, code: string) =>
+    mutate(req, code, async (tx, g) => {
+      if (g.status !== "playing" && g.phase !== "ended") throw new ApiError(409, "NO_ACTIVE_ROUND", "No round is running");
+      const rd = await currentRound(tx, g);
+      if (!rd) throw new ApiError(409, "NO_ACTIVE_ROUND", "No round is running");
+      const night = await latestNight(tx, rd.id);
+      if (!night || night.state !== "committed") throw new ApiError(409, "NOTHING_TO_UNDO", "There is no committed night to undo");
+      const snap = night.undo as {
+        phase: Game["phase"];
+        winner: Game["winner"];
+        roundEnded: boolean;
+        assignments: { id: string; alive: boolean; silenced: boolean; shotsUsed: number }[];
+        duties: { id: string; alive: boolean; duty: Player["mafiaDuty"] }[];
+      };
+      for (const a of snap.assignments) {
+        await tx.update(assignments).set({ alive: a.alive, silenced: a.silenced, shotsUsed: a.shotsUsed }).where(and(eq(assignments.roundId, rd.id), eq(assignments.playerId, a.id)));
+      }
+      for (const p of snap.duties) await tx.update(players).set({ alive: p.alive, mafiaDuty: p.duty }).where(eq(players.id, p.id));
+      if (g.phase === "ended" && !snap.roundEnded) {
+        await tx.update(rounds).set({ endedAt: null, winner: null }).where(eq(rounds.id, rd.id));
+        await clearRoundLog(tx, g.id, rd.number);
+      }
+      await tx.update(games).set({ phase: snap.phase, winner: snap.winner, status: "playing" }).where(eq(games.id, g.id));
+      await tx.update(nightRounds).set({ state: "open", committedAt: null, result: null, undo: null }).where(eq(nightRounds.id, night.id));
+    }),
+};
+
 export const winnerSchema = z.enum(["mafia", "citizens", "none"]);
 
 export const adminActions = {
+  ...nightActions_,
   start: (req: Request, code: string) => mutate(req, code, (tx, g) => startRound(tx, g)),
 
   endRound: (req: Request, code: string, winner?: Winner) =>
@@ -508,6 +789,18 @@ export const adminActions = {
         throw new ApiError(409, "NO_ACTIVE_ROUND", "No round is running");
       }
       await tx.update(games).set({ phase }).where(eq(games.id, g.id));
+      const rd = await currentRound(tx, g);
+      if (rd) {
+        const last = await latestNight(tx, rd.id);
+        if (phase === "day" && last?.state === "committed") {
+          // Moving to day announces the result: it is locked (no undo).
+          await tx.update(nightRounds).set({ state: "revealed", revealedAt: new Date() }).where(eq(nightRounds.id, last.id));
+        }
+        if (phase === "night") {
+          if (!last) await tx.insert(nightRounds).values({ gameId: g.id, roundId: rd.id, number: 1 });
+          else if (last.state !== "open") await tx.insert(nightRounds).values({ gameId: g.id, roundId: rd.id, number: last.number + 1 });
+        }
+      }
       if (phase === "night") await clearSilence(tx, g);
     }),
 
