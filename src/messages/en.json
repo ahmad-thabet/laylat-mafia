@@ -423,7 +423,14 @@
     "issueCode": "Issue new recovery code",
     "confirmIssueCode": "Issue a new recovery code? The old code stops working.",
     "newCodeTitle": "New recovery code. Shown once, give it to the player.",
-    "dismissCode": "I gave it to the player"
+    "dismissCode": "I gave it to the player",
+    "search": "Search",
+    "allStatuses": "All statuses",
+    "status_lobby": "Lobby",
+    "status_playing": "Playing",
+    "status_ended": "Ended",
+    "wins": "Wins",
+    "gameWord": "Game"
   },
   "help": {
     "title": "User guide",

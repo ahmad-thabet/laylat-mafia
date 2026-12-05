@@ -423,7 +423,14 @@
     "issueCode": "إصدار رمز استعادة جديد",
     "confirmIssueCode": "إصدار رمز استعادة جديد؟ سيتوقف الرمز القديم عن العمل.",
     "newCodeTitle": "رمز الاستعادة الجديد. يظهر مرة واحدة، أعطه للاعب.",
-    "dismissCode": "سلّمته للاعب"
+    "dismissCode": "سلّمته للاعب",
+    "search": "بحث",
+    "allStatuses": "كل الحالات",
+    "status_lobby": "في الانتظار",
+    "status_playing": "جارية",
+    "status_ended": "منتهية",
+    "wins": "الفوز",
+    "gameWord": "لعبة"
   },
   "help": {
     "title": "دليل الاستخدام",

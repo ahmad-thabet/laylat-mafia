@@ -9,7 +9,7 @@ export default async function AdminPage({ params }: { params: Promise<{ locale: 
   const { locale } = await params;
   setRequestLocale(locale);
   return (
-    <Shell>
+    <Shell wide>
       <AdminClient />
     </Shell>
   );
