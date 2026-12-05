@@ -7,6 +7,7 @@ import { useErrorText, useResultLabel } from "@/lib/use-error";
 import { MIN_PLAYERS_HARD, MIN_PLAYERS_RECOMMENDED } from "@/lib/game-logic";
 import { roleName, type AdminPlayer, type AdminState, type RoleCard } from "@/lib/types";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { RemoveDialog } from "./RemoveDialog";
 import { CodeBig, QRPanel } from "./QRPanel";
 import { OfflineBanner, PlayerList } from "./common";
 import { RoleManager } from "./RoleManager";
@@ -20,6 +21,7 @@ export function StorytellerView({ code, token, onInvalid }: { code: string; toke
   const errText = useErrorText();
   const { data, error, mutate } = usePolled<AdminState>(`/api/games/${code}/admin`, token);
   const [confirm, setConfirm] = useState<Confirm>(null);
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -64,9 +66,20 @@ export function StorytellerView({ code, token, onInvalid }: { code: string; toke
       {data.game.status === "ended" ? (
         <EndScreen data={data} />
       ) : data.game.status === "lobby" ? (
-        <Lobby data={data} act={act} ask={ask} token={token} code={code} refresh={() => void mutate()} />
+        <Lobby data={data} act={act} ask={ask} remove={setRemoving} token={token} code={code} refresh={() => void mutate()} />
       ) : (
-        <Dashboard data={data} act={act} ask={ask} />
+        <Dashboard data={data} act={act} ask={ask} remove={setRemoving} />
+      )}
+      {removing && (
+        <RemoveDialog
+          name={removing.name}
+          onCancel={() => setRemoving(null)}
+          onConfirm={(reason, note) => {
+            const id = removing.id;
+            setRemoving(null);
+            void act("kick", { playerId: id, reason, note: note || undefined });
+          }}
+        />
       )}
       {confirm && (
         <ConfirmDialog
@@ -84,6 +97,25 @@ export function StorytellerView({ code, token, onInvalid }: { code: string; toke
   );
 }
 
+function RemovalLog({ data }: { data: AdminState }) {
+  const t = useTranslations("removal");
+  if (!data.removals?.length) return null;
+  return (
+    <section className="panel space-y-2" aria-label={t("logTitle")}>
+      <h2 className="font-bold">{t("logTitle")}</h2>
+      <ul className="space-y-1 text-sm">
+        {data.removals.map((r) => (
+          <li key={r.id} dir="auto">
+            <span className="font-semibold">{r.playerName}</span>: {t(`reason_${r.reason}` as "reason_other")}
+            {r.note ? ` (${r.note})` : ""}
+            <span className="text-muted"> · {t("round", { n: r.round })} · {new Date(r.at).toLocaleTimeString()}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 type Act = (path: string, body?: unknown, method?: string) => Promise<boolean>;
 type Ask = (message: string, run: () => void, danger?: boolean) => void;
 
@@ -91,6 +123,7 @@ function Lobby({
   data,
   act,
   ask,
+  remove,
   token,
   code,
   refresh,
@@ -98,6 +131,7 @@ function Lobby({
   data: AdminState;
   act: Act;
   ask: Ask;
+  remove: (p: { id: string; name: string }) => void;
   token: string;
   code: string;
   refresh: () => void;
@@ -137,12 +171,13 @@ function Lobby({
           <button
             type="button"
             className="btn btn-ghost min-h-12 px-3 text-sm"
-            onClick={() => ask(t("kickConfirm", { name: p.name }), () => void act("kick", { playerId: p.id }))}
+            onClick={() => remove({ id: p.id, name: p.name })}
           >
             {tc("kick")}
           </button>
         )}
       </PlayerList>
+      <RemovalLog data={data} />
       <section className="panel space-y-3">
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm text-muted">{tr("deckVsPlayers", { deck: data.deckTotal, players: n })}</p>
@@ -197,7 +232,7 @@ function scriptSteps(data: AdminState, phase: "night" | "day", t: ReturnType<typ
   return steps;
 }
 
-function Dashboard({ data, act, ask }: { data: AdminState; act: Act; ask: Ask }) {
+function Dashboard({ data, act, ask, remove }: { data: AdminState; act: Act; ask: Ask; remove: (p: { id: string; name: string }) => void }) {
   const t = useTranslations("dash");
   const ts = useTranslations("script");
   const tc = useTranslations("common");
@@ -350,6 +385,7 @@ function Dashboard({ data, act, ask }: { data: AdminState; act: Act; ask: Ask })
         />
       )}
 
+      <RemovalLog data={data} />
       <section className="panel" aria-label={t("players")}>
         <h2 className="mb-2 font-bold">
           {t("players")} {data.kickedCount > 0 && <span className="text-sm font-normal text-muted">({t("kickedCount", { count: data.kickedCount })})</span>}
@@ -392,7 +428,7 @@ function Dashboard({ data, act, ask }: { data: AdminState; act: Act; ask: Ask })
                       className="btn min-h-12 w-full justify-start text-red-300"
                       onClick={() => {
                         setMenu(null);
-                        ask(tl("kickConfirm", { name: p.name }), () => void act("kick", { playerId: p.id }));
+                        remove({ id: p.id, name: p.name });
                       }}
                     >
                       {tc("kick")}

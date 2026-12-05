@@ -6,7 +6,7 @@ import { useErrorText } from "@/lib/use-error";
 import { ConfirmDialog } from "./ConfirmDialog";
 
 type Role = { key: string; nameEn: string; nameAr: string; emoji: string };
-type Summary = { profiles: number; logs: number; games: number; gamesByStatus: Record<string, number>; overall: { winRate: number } };
+type Summary = { removalsByReason?: Record<string, number>; profiles: number; logs: number; games: number; gamesByStatus: Record<string, number>; overall: { winRate: number } };
 type Row = { id: string; name: string; avatar: string; createdAt: string; lastSeenAt: string; games: number; wins: number };
 type GameRow = { code: string; status: string; round: number; storyteller: string; players: number; lastActivityAt: string };
 type Detail = {
@@ -19,6 +19,7 @@ const fmt = (iso: string, locale: string) => new Date(iso).toLocaleString(locale
 
 export function AdminClient() {
   const t = useTranslations("admin");
+  const tr = useTranslations("removal");
   const locale = useLocale();
   const errText = useErrorText();
   const [state, setState] = useState<"loading" | "disabled" | "out" | "in">("loading");
@@ -159,6 +160,17 @@ export function AdminClient() {
               {t("byStatus")}: {Object.entries(summary.gamesByStatus).map(([k, v]) => `${k} ${v}`).join(", ") || "-"}
             </p>
           </section>
+
+          {summary.removalsByReason && Object.keys(summary.removalsByReason).length > 0 && (
+            <section className="panel space-y-1">
+              <h2 className="font-bold">{tr("reportTitle")}</h2>
+              <ul className="text-sm">
+                {Object.entries(summary.removalsByReason).map(([k, v]) => (
+                  <li key={k}>{tr(`reason_${k}` as "reason_other")}: {v}</li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           <section className="panel space-y-2">
             <h2 className="font-bold">{t("profiles")}</h2>

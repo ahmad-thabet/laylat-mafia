@@ -62,6 +62,7 @@ export interface AdminState {
   };
   players: AdminPlayer[];
   kickedCount: number;
+  removals: { id: string; playerName: string; round: number; reason: string; note: string | null; at: string }[];
   setup: import("./game-logic").Setup;
   screenCode: string | null;
   wakeOrder: string[][];

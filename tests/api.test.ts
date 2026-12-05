@@ -167,6 +167,32 @@ describe("game lifecycle", () => {
     expect(after.kickedCount).toBe(1);
   });
 
+  it("v0.14 removal: reason is recorded once, listed for the Storyteller, and bad reasons are rejected", async () => {
+    const g = await started();
+    const a = await admin(g);
+    const victim = a.players.find((p: { role: { team: string } }) => p.role.team === "citizens");
+    const bad = await call(kickPost as Handler, g.code, { method: "POST", token: g.st, body: { playerId: victim.id, reason: "because" } });
+    expect(bad.status).toBe(400);
+    const ok = await call(kickPost as Handler, g.code, { method: "POST", token: g.st, body: { playerId: victim.id, reason: "cheating", note: "  peeked  " } });
+    expect(ok.status).toBe(200);
+    // Removing twice never logs twice
+    await call(kickPost as Handler, g.code, { method: "POST", token: g.st, body: { playerId: victim.id, reason: "disruptive" } });
+    const after = await admin(g);
+    expect(after.removals).toHaveLength(1);
+    expect(after.removals[0]).toMatchObject({ playerName: victim.name, reason: "cheating", note: "peeked" });
+    expect(after.kickedCount).toBe(1);
+  });
+
+  it("v0.14 removal without a reason (older client) is logged as other; removing the last mafia ends the round", async () => {
+    const g = await started(5);
+    const a = await admin(g);
+    const mafia = a.players.filter((p: { role: { team: string } }) => p.role.team === "mafia");
+    for (const m of mafia) await call(kickPost as Handler, g.code, { method: "POST", token: g.st, body: { playerId: m.id } });
+    const after = await admin(g);
+    expect(after.removals.every((r: { reason: string }) => r.reason === "other")).toBe(true);
+    expect(after.game.winner).toBe("citizens");
+  });
+
   it("new-round redeals without rejoining; restart keeps the round number; end-round returns to lobby", async () => {
     const g = await started();
     const phase = await call(phasePost as Handler, g.code, { method: "POST", token: g.st, body: { phase: "day" } });

@@ -6,7 +6,7 @@ import { ApiError } from "./errors";
 import { rateLimit } from "./rate-limit";
 import { bearer, generateToken, hashToken } from "./tokens";
 
-const { profiles, profileTokens, profileLogs, players, assignments, roles, games } = schema;
+const { removals, profiles, profileTokens, profileLogs, players, assignments, roles, games } = schema;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 import { AVATARS } from "./avatars";
@@ -252,7 +252,9 @@ export async function adminSummary() {
     db.select({ status: games.status, n: sql<number>`count(*)::int` }).from(games).groupBy(games.status),
   ]);
   const roleRows = await db.select().from(profileLogs);
+  const byReason = await db.select({ reason: removals.reason, n: sql<number>`count(*)::int` }).from(removals).groupBy(removals.reason);
   return {
+    removalsByReason: Object.fromEntries(byReason.map((r) => [r.reason, r.n])),
     profiles: pc.n,
     logs: lc.n,
     games: gc.n,

@@ -581,5 +581,23 @@
     "rolesTitle": "Everyone's role",
     "notFound": "Screen not found. Check the code or ask the Storyteller for a new one.",
     "offline": "Connection lost. Retrying..."
+  },
+  "removal": {
+    "title": "Remove {name} from the game?",
+    "reasonLabel": "Reason",
+    "noteRequired": "Note (required)",
+    "noteOptional": "Note (optional)",
+    "confirm": "Remove player",
+    "logTitle": "Removed players",
+    "round": "round {n}",
+    "reason_cheating": "Cheating",
+    "reason_revealed_own_card": "Revealed own card",
+    "reason_revealed_other": "Revealed another player's identity",
+    "reason_night_talking": "Talking or signaling during the night phase",
+    "reason_peeking": "Peeking at cards or the night log",
+    "reason_left_game": "Leaving the game or disconnecting",
+    "reason_disruptive": "Disruptive behavior",
+    "reason_other": "Other (with note)",
+    "reportTitle": "Removals by reason"
   }
 }
