@@ -144,3 +144,5 @@ MIT
 - v0.18.1: mafia duties always keep a living holder: when the Boss or Silent mafia is out the duty passes to a plain mafia, then a special mafia, then the other of Boss and Silent mafia.
 
 - v0.18.2: security fixes: no known dependency vulnerabilities, CSV exports are safe against spreadsheet formula injection, the site sends strict security headers, and probing game codes is rate limited.
+
+- v0.18.3: security hardening: CI runs with a read-only token.
