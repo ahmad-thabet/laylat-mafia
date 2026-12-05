@@ -109,7 +109,7 @@ for (const L of ["ar", "en"]) {
   await snap(anon, 1, [
     [anon.getByRole("link", { name: m.common.createGame }), 0],
     [anon.locator("form input").first(), 1],
-    [anon.getByRole("link", { name: m.profile.link }), 2],
+    [anon.getByRole("link", { name: new RegExp(m.home.signInOrPick) }), 2],
     [anon.getByRole("link", { name: m.home.help }), 3],
     [anon.getByRole("button", { name: m.common.language }), 4],
   ]);
@@ -163,9 +163,14 @@ for (const L of ["ar", "en"]) {
   // 4 roles dialog
   await host.getByRole("button", { name: m.lobby.manageRoles }).click();
   await host.getByRole("button", { name: m.roles.suggest }).click();
+  await host.getByRole("button", { name: new RegExp(m.roles.sectionMafia) }).click();
   await host.getByRole("group", { name: m.roles.mafiaCount }).getByRole("button", { name: m.roles.plus }).click();
   await host.getByRole("checkbox", { name: new RegExp(m.roles.silentToggle.split(" (")[0].replace(/[()]/g, "")) }).check();
-  for (const e of [/🎯/, /💣/]) await host.getByRole("checkbox", { name: e }).check();
+  await host.getByRole("button", { name: new RegExp(m.roles.sectionSpecial) }).click();
+  for (const e of [/🎯/, /💣/]) {
+    const chip = host.getByRole("button", { name: e }).first();
+    if ((await chip.getAttribute("aria-pressed")) !== "true") await chip.click();
+  }
   await host.setViewportSize({ width: 375, height: 1700 });
   await host.waitForTimeout(500);
   await snap(host, 4, [
