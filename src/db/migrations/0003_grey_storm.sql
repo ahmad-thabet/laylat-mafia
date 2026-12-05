@@ -1,0 +1,3 @@
+ALTER TABLE "games" ADD COLUMN "setup" jsonb DEFAULT '{"mafiaCount":2,"boss":true,"silent":false,"specialMafia":false,"cards":{"detective":true,"doctor":true,"sniper":false,"bomber":false},"doctorBlocksSniper":false}'::jsonb NOT NULL;--> statement-breakpoint
+ALTER TABLE "players" ADD COLUMN "mafia_duty" text;--> statement-breakpoint
+ALTER TABLE "roles" ADD COLUMN "group" text DEFAULT 'special' NOT NULL;

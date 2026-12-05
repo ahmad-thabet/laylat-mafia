@@ -93,6 +93,154 @@ export function checkWin(alive: readonly { team: Team }[]): Winner | null {
   return null;
 }
 
+// ---------- v0.10: sections, duties, succession ----------
+
+export type RoleGroup = "mafia_boss" | "mafia_silent" | "mafia_plain" | "mafia_special" | "special" | "citizen";
+export type MafiaDuty = "kill" | "silence" | "both";
+
+/** Which section a role belongs to. Built-in keys are fixed, custom roles follow their team. */
+export function roleGroupFor(key: string, team: Team): RoleGroup {
+  if (key === "boss") return "mafia_boss";
+  if (key === "silent_mafia") return "mafia_silent";
+  if (key === "mafia") return "mafia_plain";
+  if (key === "citizen") return "citizen";
+  return team === "mafia" ? "mafia_special" : "special";
+}
+
+export interface Setup {
+  mafiaCount: number;
+  boss: boolean;
+  silent: boolean;
+  specialMafia: boolean;
+  cards: { detective: boolean; doctor: boolean; sniper: boolean; bomber: boolean };
+  doctorBlocksSniper: boolean;
+}
+
+export const DEFAULT_SETUP: Setup = {
+  mafiaCount: 2,
+  boss: true,
+  silent: false,
+  specialMafia: false,
+  cards: { detective: true, doctor: true, sniper: false, bomber: false },
+  doctorBlocksSniper: false,
+};
+
+/** Suggested setup for n players: same numbers as suggestDeck, boss on, silent mafia from 8 players. */
+export function suggestSetup(n: number): Setup {
+  const d = suggestDeck(n);
+  return {
+    mafiaCount: d.mafia,
+    boss: true,
+    silent: n >= 8 && d.mafia >= 2,
+    specialMafia: false,
+    cards: { detective: d.detective > 0, doctor: d.doctor > 0, sniper: false, bomber: false },
+    doctorBlocksSniper: false,
+  };
+}
+
+const BUILT_IN_CARDS = ["detective", "doctor", "sniper", "bomber"] as const;
+
+/**
+ * Role counts for a setup. Custom mafia roles keep their own count when the
+ * special-mafia box is on (otherwise 0) and are part of the mafia total.
+ * Returns null when the mafia total is too small for the chosen types.
+ */
+export function deriveCounts(
+  setup: Setup,
+  roles: readonly { key: string; team: Team; count: number }[],
+): Record<string, number> | null {
+  const out: Record<string, number> = {};
+  let slots = Math.max(0, Math.floor(setup.mafiaCount));
+  const boss = setup.boss && slots > 0 ? 1 : 0;
+  slots -= boss;
+  const silent = setup.silent && slots > 0 ? 1 : 0;
+  slots -= silent;
+  out.boss = boss;
+  out.silent_mafia = silent;
+  let special = 0;
+  for (const r of roles) {
+    if (roleGroupFor(r.key, r.team) === "mafia_special") {
+      const c = setup.specialMafia ? r.count : 0;
+      out[r.key] = c;
+      special += c;
+    } else if (roleGroupFor(r.key, r.team) === "special" && !(BUILT_IN_CARDS as readonly string[]).includes(r.key)) {
+      out[r.key] = r.count;
+    }
+  }
+  if (special > slots) return null;
+  out.mafia = slots - special;
+  for (const k of BUILT_IN_CARDS) out[k] = setup.cards[k] ? 1 : 0;
+  out.citizen = 0;
+  return out;
+}
+
+export interface DutyPlayer {
+  id: string;
+  key: string;
+  group: RoleGroup;
+}
+
+/**
+ * Duties at the deal. Boss holder kills, silent mafia holder silences. Without a boss
+ * a random mafia member kills. A lone mafia member holds every duty that is switched on.
+ */
+export function assignDuties(
+  mafia: readonly DutyPlayer[],
+  setup: Pick<Setup, "silent">,
+  rand: (n: number) => number = randomInt,
+): Map<string, MafiaDuty> {
+  const out = new Map<string, MafiaDuty>();
+  if (mafia.length === 0) return out;
+  const silentHolder = mafia.find((m) => m.group === "mafia_silent");
+  let killer = mafia.find((m) => m.group === "mafia_boss");
+  if (!killer) {
+    const pool = mafia.filter((m) => m.group !== "mafia_silent");
+    const from = pool.length ? pool : mafia;
+    killer = from[rand(from.length)];
+  }
+  if (silentHolder && silentHolder.id !== killer.id) {
+    out.set(killer.id, "kill");
+    out.set(silentHolder.id, "silence");
+  } else {
+    out.set(killer.id, setup.silent ? "both" : "kill");
+  }
+  return out;
+}
+
+export interface SuccessionPlayer extends DutyPlayer {
+  alive: boolean;
+  duty: MafiaDuty | null;
+}
+
+const addDuty = (a: MafiaDuty | null, b: MafiaDuty): MafiaDuty => (a && a !== b ? "both" : b);
+
+/**
+ * When a duty holder is out, a random alive plain or special mafia takes the duty
+ * (preferring one without a duty). A holder of both duties passes both to one successor.
+ * With no successor the duty is lost. Returns only the changed duties (null = none).
+ */
+export function succeedMafia(
+  players: readonly SuccessionPlayer[],
+  rand: (n: number) => number = randomInt,
+): Map<string, MafiaDuty | null> {
+  const next = new Map(players.map((p) => [p.id, p.duty]));
+  const changes = new Map<string, MafiaDuty | null>();
+  for (const lost of players.filter((p) => !p.alive && p.duty)) {
+    const duty = lost.duty!;
+    next.set(lost.id, null);
+    changes.set(lost.id, null);
+    const pool = players.filter((p) => p.alive && (p.group === "mafia_plain" || p.group === "mafia_special"));
+    if (pool.length === 0) continue;
+    const free = pool.filter((p) => !next.get(p.id));
+    const from = free.length ? free : pool;
+    const heir = from[rand(from.length)];
+    const merged = addDuty(next.get(heir.id) ?? null, duty === "both" ? "both" : duty);
+    next.set(heir.id, merged);
+    changes.set(heir.id, merged);
+  }
+  return changes;
+}
+
 export const SNIPER_SHOTS_DEFAULT = 1;
 export const SNIPER_SHOTS_MAX = 5;
 
@@ -105,8 +253,8 @@ export const DEFAULT_ROLES = [
     emoji: "🔪",
     color: "#c0392b",
     nightOrder: 1,
-    descriptionEn: "You know your fellow Mafia. At night, silently choose a victim. Blend in during the day.",
-    descriptionAr: "أنت تعرف أفراد المافيا. في الليل تختارون ضحية بصمت. في النهار اندمج مع الجميع.",
+    descriptionEn: "You know your fellow Mafia. You take the place of the Boss or the Silent mafia if they are out. Blend in during the day.",
+    descriptionAr: "أنت تعرف أفراد المافيا. تأخذ مكان الزعيم أو مافيا الصمت إذا خرج. في النهار اندمج مع الجميع.",
   },
   {
     key: "boss",
@@ -116,8 +264,8 @@ export const DEFAULT_ROLES = [
     emoji: "👑",
     color: "#922b21",
     nightOrder: null,
-    descriptionEn: "You are Mafia and you know your team. When the Mafia disagree at night, you make the final decision.",
-    descriptionAr: "أنت من المافيا وتعرف فريقك. عندما تختلف المافيا في الليل يكون القرار النهائي لك.",
+    descriptionEn: "You are Mafia and you know your team. You do the killing: at night you silently choose the victim.",
+    descriptionAr: "أنت من المافيا وتعرف فريقك. أنت من يقوم بالقتل: في الليل تختار الضحية بصمت.",
   },
   {
     key: "silent_mafia",

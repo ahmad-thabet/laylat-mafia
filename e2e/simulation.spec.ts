@@ -28,10 +28,15 @@ test("8 players on separate sessions play a full game: silence, sniper, bomber, 
   for (const n of NAMES) phones.set(n, await join(browser, url, n));
   await expect(page.getByRole("list").first()).toContainText("Hal", { timeout: 15_000 });
 
-  // Roles: suggested deck plus Silent mafia, Sniper and Suicide bomber
+  // Roles: suggested deck, 3 mafia (Boss, Silent mafia, one plain), Sniper and Suicide bomber
   await page.getByRole("button", { name: "Roles and deck" }).click();
   await page.getByRole("button", { name: "Suggest deck" }).click();
-  for (const e of ["🤐", "🎯", "💣"]) await page.locator("li", { hasText: e }).getByRole("button", { name: "More" }).click();
+  await expect(page.getByRole("heading", { name: /Mafia section/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Special cards section/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Citizens section/ })).toBeVisible();
+  await page.getByRole("group", { name: "Number of mafia" }).getByRole("button", { name: "More" }).click();
+  await page.getByRole("checkbox", { name: /Silent mafia/ }).check();
+  for (const e of [/🎯/, /💣/]) await page.getByRole("checkbox", { name: e }).check();
   await page.getByRole("button", { name: "Save roles" }).click();
   await expect(page.getByRole("button", { name: "Roles saved" })).toBeVisible();
   await page.getByRole("button", { name: "Close" }).click();
@@ -53,19 +58,21 @@ test("8 players on separate sessions play a full game: silence, sniper, bomber, 
   const roleOf = new Map<string, string>();
   for (const n of NAMES) {
     const t = await rows.filter({ hasText: n }).first().innerText();
-    const e = ["🔪", "🤐", "🎯", "💣", "🕵️", "🩺"].find((x) => t.includes(x)) ?? "citizen";
+    const e = ["👑", "🤐", "🎯", "💣", "🕵️", "🩺", "🔪"].find((x) => t.includes(x)) ?? "citizen";
     roleOf.set(n, e);
   }
   const by = (e: string) => NAMES.filter((n) => roleOf.get(n) === e);
-  expect(by("🔪")).toHaveLength(2);
+  expect(by("👑")).toHaveLength(1);
+  expect(by("🔪")).toHaveLength(1);
   expect(by("🤐")).toHaveLength(1);
   expect(by("🎯")).toHaveLength(1);
   expect(by("💣")).toHaveLength(1);
-  const [mafia1, mafia2] = by("🔪");
+  const mafia1 = by("👑")[0];
+  const mafia2 = by("🔪")[0];
   const silentM = by("🤐")[0];
   const sniper = by("🎯")[0];
   const bomber = by("💣")[0];
-  const citizen = by("citizen")[0] ?? NAMES.find((n) => !["🔪", "🤐", "🎯", "💣"].includes(roleOf.get(n)!))!;
+  const citizen = by("citizen")[0] ?? NAMES.find((n) => !["👑", "🔪", "🤐", "🎯", "💣", "🕵️", "🩺"].includes(roleOf.get(n)!))!;
 
   // Night script walks through the new steps
   await expect(page.getByText("Silent mafia, wake up")).toBeVisible();
@@ -93,6 +100,9 @@ test("8 players on separate sessions play a full game: silence, sniper, bomber, 
   await expect(rows.filter({ hasText: sniper }).getByRole("switch")).toHaveAttribute("aria-checked", "true");
   await expect(page.getByRole("button", { name: /Sniper shoots/ })).toBeDisabled();
   await expect(phones.get(mafia1)!.getByText("You were eliminated")).toBeVisible({ timeout: 15_000 });
+  // Succession: the plain mafia takes over the killing and sees the changed card
+  await expect(phones.get(mafia2)!.getByText(/Your role changed/)).toBeVisible({ timeout: 15_000 });
+  await expect(phones.get(mafia2)!.getByText("You do the killing for the Mafia.")).toBeVisible();
 
   // Bomber is voted out and takes the Silent mafia with him
   await rows.filter({ hasText: bomber }).getByRole("switch").click();

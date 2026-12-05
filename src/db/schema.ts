@@ -3,6 +3,7 @@ import {
   boolean,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -12,6 +13,8 @@ import {
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
+
+import { DEFAULT_SETUP, type MafiaDuty, type RoleGroup, type Setup } from "@/lib/game-logic";
 
 export const gameStatus = pgEnum("game_status", ["lobby", "playing", "ended"]);
 export const gamePhase = pgEnum("game_phase", ["lobby", "night", "day", "ended"]);
@@ -35,6 +38,7 @@ export const games = pgTable(
     winner: winnerEnum("winner"),
     version: integer("version").notNull().default(0),
     sniperShots: integer("sniper_shots").notNull().default(1),
+    setup: jsonb("setup").$type<Setup>().notNull().default(DEFAULT_SETUP),
     createdAt: tz("created_at").notNull().defaultNow(),
     updatedAt: tz("updated_at").notNull().defaultNow(),
     lastActivityAt: tz("last_activity_at").notNull().defaultNow(),
@@ -101,6 +105,7 @@ export const players = pgTable(
     status: playerStatus("status").notNull().default("active"),
     alive: boolean("alive").notNull().default(true),
     locale: localeEnum("locale").notNull().default("en"),
+    mafiaDuty: text("mafia_duty").$type<MafiaDuty>(),
     joinedAt: tz("joined_at").notNull().defaultNow(),
   },
   (t) => [
@@ -125,6 +130,7 @@ export const roles = pgTable(
     count: integer("count").notNull().default(0),
     wakesAtNight: boolean("wakes_at_night").notNull().default(false),
     nightOrder: integer("night_order"),
+    group: text("group").$type<RoleGroup>().notNull().default("special"),
     sortOrder: integer("sort_order").notNull().default(0),
   },
   (t) => [index("roles_game_idx").on(t.gameId), uniqueIndex("roles_game_key_uq").on(t.gameId, t.key)],

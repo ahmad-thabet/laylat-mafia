@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { apiFetch, rolePresetKey } from "@/lib/client";
 import { useErrorText } from "@/lib/use-error";
-import { MAX_ROLES, suggestDeck } from "@/lib/game-logic";
+import { deriveCounts, MAX_ROLES, suggestSetup, type Setup } from "@/lib/game-logic";
 import { roleName, type AdminRole, type AdminState, type Team } from "@/lib/types";
 import { ConfirmDialog } from "./ConfirmDialog";
 
@@ -40,40 +40,48 @@ export function RoleManager({
   const locked = data.game.status !== "lobby";
   const players = data.players.length;
   const [draft, setDraft] = useState<Draft[]>(() => data.roles.map((r) => ({ ...r, _k: r.id })));
+  const [setup, setSetup] = useState<Setup>(data.setup);
   const [editing, setEditing] = useState<string | null>(null);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
-
-  const total = useMemo(() => draft.reduce((s, r) => s + (r.key === "citizen" ? 0 : r.count), 0), [draft]);
-  const citizens = Math.max(0, players - total);
   const [shots, setShots] = useState(data.sniperShots);
-  const hasSniper = draft.some((r) => r.key === "sniper" && r.count > 0);
-  const complete = draft.every((r) => r.nameEn.trim() && r.nameAr.trim() && r.descriptionEn.trim() && r.descriptionAr.trim());
 
+  const counts = useMemo(() => deriveCounts(setup, draft), [setup, draft]);
+  const shown = useMemo(() => draft.map((r) => (counts && r.key in counts ? { ...r, count: counts[r.key] } : r)), [draft, counts]);
+  const total = shown.reduce((s2, r) => s2 + (r.key === "citizen" ? 0 : r.count), 0);
+  const citizens = Math.max(0, players - total);
+  const complete = draft.every((r) => r.nameEn.trim() && r.nameAr.trim() && r.descriptionEn.trim() && r.descriptionAr.trim());
+  const byKey = (k: string) => shown.find((r) => r.key === k);
+  const customMafia = shown.filter((r) => r.group === "mafia_special" || (r.key.startsWith("new") && r.team === "mafia"));
+  const customCards = shown.filter((r) => (r.group === "special" || r.key.startsWith("new")) && !["detective", "doctor", "sniper", "bomber"].includes(r.key) && r.team === "citizens");
+  const cardKeys = ["detective", "doctor", "sniper", "bomber"] as const;
+
+  const changeSetup = (p: Partial<Setup>) => {
+    setSaved(false);
+    setSetup((s2) => ({ ...s2, ...p }));
+  };
   const patch = (k: string, p: Partial<Draft>) => {
     setSaved(false);
     setDraft((d) => d.map((r) => (r._k === k ? { ...r, ...p } : r)));
   };
-
   const suggest = () => {
-    const deck = suggestDeck(players);
     setSaved(false);
-    setDraft((d) => d.map((r) => ({ ...r, count: r.key !== "citizen" && r.key in deck ? deck[r.key as keyof typeof deck] : 0 })));
+    setSetup((s2) => ({ ...suggestSetup(players), doctorBlocksSniper: s2.doctorBlocksSniper }));
   };
-
-  const addCustom = () => {
+  const addCustom = (team: Team) => {
     const k = `new${++tmp}`;
     setSaved(false);
     setDraft((d) => [
       ...d,
       {
-        _k: k, key: k, nameEn: "", nameAr: "", descriptionEn: "", descriptionAr: "", team: "citizens" as Team,
-        emoji: "⭐", color: SWATCHES[4], count: 0, wakesAtNight: false, nightOrder: null,
+        _k: k, key: k, group: team === "mafia" ? "mafia_special" : "special", nameEn: "", nameAr: "", descriptionEn: "", descriptionAr: "", team,
+        emoji: team === "mafia" ? "🕶️" : "⭐", color: SWATCHES[team === "mafia" ? 0 : 4], count: 0, wakesAtNight: false, nightOrder: null,
       },
     ]);
+    if (team === "mafia") setSetup((s2) => ({ ...s2, specialMafia: true }));
     setEditing(k);
   };
 
@@ -81,11 +89,12 @@ export function RoleManager({
     setBusy(true);
     setError(null);
     try {
-      const roles = draft.map((r) => ({
+      const rolesBody = shown.map((r) => ({
         id: r.id, nameEn: r.nameEn.trim(), nameAr: r.nameAr.trim(), descriptionEn: r.descriptionEn.trim(), descriptionAr: r.descriptionAr.trim(),
         team: r.team, emoji: r.emoji.trim(), color: r.color, count: r.key === "citizen" ? 0 : r.count, wakesAtNight: r.wakesAtNight, nightOrder: r.wakesAtNight ? (r.nightOrder ?? 9) : null,
       }));
-      await apiFetch(`/api/games/${code}/admin/roles`, { method: "PUT", token, body: { roles, sniperShots: shots } });
+      await apiFetch(`/api/games/${code}/admin/roles`, { method: "PUT", token, body: { roles: rolesBody, sniperShots: shots } });
+      if (!locked) await apiFetch(`/api/games/${code}/setup`, { method: "PUT", token, body: { ...setup, sniperShots: shots } });
       setSaved(true);
       onSaved();
     } catch (e) {
@@ -100,7 +109,7 @@ export function RoleManager({
   };
   const savePreset = () => {
     try {
-      localStorage.setItem(rolePresetKey, JSON.stringify(draft.map(({ _k, id, ...r }) => (void _k, void id, r))));
+      localStorage.setItem(rolePresetKey, JSON.stringify({ v: 2, setup, shots, custom: draft.filter((r) => r.key.startsWith("custom_") || r.key.startsWith("new")).map(({ _k, id, ...r }) => (void _k, void id, r)) }));
       flash(t("presetSaved"));
     } catch {
       flash(t("presetFailed"));
@@ -109,22 +118,18 @@ export function RoleManager({
   const loadPreset = () => {
     try {
       const raw = localStorage.getItem(rolePresetKey);
-      if (!raw) {
+      const preset = raw ? (JSON.parse(raw) as { v?: number; setup?: Setup; shots?: number; custom?: Omit<Draft, "_k" | "id">[] }) : null;
+      if (!preset || preset.v !== 2 || !preset.setup) {
         flash(t("presetNone"));
         return;
       }
-      const preset = JSON.parse(raw) as Omit<Draft, "_k" | "id">[];
       setSaved(false);
-      setDraft((d) => {
-        const base = d.map((r) => {
-          const m = preset.find((p) => p.key === r.key && !r.key.startsWith("new"));
-          return m ? { ...r, count: m.count } : r;
-        });
-        const extra = preset
-          .filter((p) => p.key.startsWith("custom_") || p.key.startsWith("new"))
-          .map((p) => ({ ...p, _k: `new${++tmp}`, key: `new${tmp}` }) as Draft);
-        return [...base, ...extra].slice(0, MAX_ROLES);
-      });
+      setSetup(preset.setup);
+      if (preset.shots) setShots(preset.shots);
+      setDraft((d) => [
+        ...d.filter((r) => !r.key.startsWith("custom_") && !r.key.startsWith("new")),
+        ...(preset.custom ?? []).map((p) => ({ ...p, _k: `new${++tmp}`, key: `new${tmp}` }) as Draft),
+      ].slice(0, MAX_ROLES));
       flash(t("presetLoaded"));
     } catch {
       flash(t("presetNone"));
@@ -132,6 +137,76 @@ export function RoleManager({
   };
 
   const delTarget = draft.find((r) => r._k === confirmDel);
+  const nameOf = (r: Draft) => (r.nameEn || r.nameAr ? roleName(r, locale) || r.nameEn || r.nameAr : t("newRole"));
+
+  const Stepper = ({ value, onMinus, onPlus, label }: { value: number; onMinus: () => void; onPlus: () => void; label: string }) => (
+    <div className="flex items-center gap-1" role="group" aria-label={label}>
+      <button type="button" className="btn btn-ghost min-h-12 w-12 px-0 text-xl" aria-label={t("minus")} onClick={onMinus}>−</button>
+      <span className="w-8 text-center text-xl font-black" aria-live="polite">{value}</span>
+      <button type="button" className="btn btn-ghost min-h-12 w-12 px-0 text-xl" aria-label={t("plus")} onClick={onPlus}>+</button>
+    </div>
+  );
+  const Toggle = ({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) => (
+    <label className="flex min-h-12 items-center gap-3">
+      <input type="checkbox" className="h-6 w-6" checked={checked} disabled={disabled || locked} onChange={(e) => onChange(e.target.checked)} />
+      <span>{label}</span>
+    </label>
+  );
+  const editor = (r: Draft, removable: boolean, stepper: boolean) => {
+    const open = editing === r._k;
+    return (
+      <li key={r._k} className="panel" style={{ borderInlineStartColor: r.color, borderInlineStartWidth: 6 }}>
+        <div className="flex items-center gap-3">
+          <span className="text-3xl" aria-hidden>{r.emoji}</span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-bold">{nameOf(r)}</p>
+            <p className="text-xs text-muted">{tc(`team.${r.team}`)}</p>
+          </div>
+          {!locked && stepper && (
+            <Stepper value={r.count} label={t("countLabel", { name: nameOf(r) })} onMinus={() => patch(r._k, { count: Math.max(0, r.count - 1) })} onPlus={() => patch(r._k, { count: Math.min(30, r.count + 1) })} />
+          )}
+        </div>
+        <div className="mt-2 flex gap-2">
+          <button type="button" className="btn btn-ghost min-h-12 flex-1 text-sm" aria-expanded={open} onClick={() => setEditing(open ? null : r._k)}>{tc("edit")}</button>
+          {!locked && removable && (
+            <button type="button" className="btn btn-ghost min-h-12 text-sm text-red-300" onClick={() => setConfirmDel(r._k)}>{tc("delete")}</button>
+          )}
+        </div>
+        {open && (
+          <div className="mt-3 space-y-3">
+            <Text label={t("nameEn")} value={r.nameEn} max={32} onChange={(v) => patch(r._k, { nameEn: v })} dir="ltr" />
+            <Text label={t("nameAr")} value={r.nameAr} max={32} onChange={(v) => patch(r._k, { nameAr: v })} dir="rtl" />
+            <Text label={t("descEn")} value={r.descriptionEn} max={280} area onChange={(v) => patch(r._k, { descriptionEn: v })} dir="ltr" />
+            <Text label={t("descAr")} value={r.descriptionAr} max={280} area onChange={(v) => patch(r._k, { descriptionAr: v })} dir="rtl" />
+            {!locked && removable && (
+              <>
+                <Text label={t("emoji")} value={r.emoji} max={8} onChange={(v) => patch(r._k, { emoji: v })} dir="ltr" />
+                <fieldset>
+                  <legend className="mb-1 text-sm text-muted">{t("color")}</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {SWATCHES.map((c) => (
+                      <button key={c} type="button" aria-label={c} aria-pressed={r.color === c} onClick={() => patch(r._k, { color: c })}
+                        className={`h-12 w-12 rounded-full border-4 ${r.color === c ? "border-white" : "border-transparent"}`} style={{ background: c }} />
+                    ))}
+                  </div>
+                </fieldset>
+                <label className="flex min-h-12 items-center gap-3">
+                  <input type="checkbox" className="h-6 w-6" checked={r.wakesAtNight} onChange={(e) => patch(r._k, { wakesAtNight: e.target.checked, nightOrder: e.target.checked ? (r.nightOrder ?? 9) : null })} />
+                  <span>{t("wakes")}</span>
+                </label>
+                {r.wakesAtNight && (
+                  <label className="block">
+                    <span className="mb-1 block text-sm text-muted">{t("order")}</span>
+                    <input className="field" dir="ltr" type="number" min={0} max={99} value={r.nightOrder ?? 9} onChange={(e) => patch(r._k, { nightOrder: Number(e.target.value) })} />
+                  </label>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </li>
+    );
+  };
 
   return (
     <div className="fixed inset-0 z-40 overflow-y-auto bg-ink" role="dialog" aria-modal="true" aria-label={t("title")}>
@@ -146,94 +221,76 @@ export function RoleManager({
           <span className={total <= players ? "text-green-300" : "text-amber-300"}>{total <= players ? t("match") : t("mismatch")}</span>
         </div>
         {locked && <p className="text-sm text-amber-300">{t("locked")}</p>}
-
         {!locked && (
           <div className="flex gap-2">
             <button type="button" className="btn btn-gold flex-1" onClick={suggest}>{t("suggest")}</button>
-            <button type="button" className="btn btn-ghost flex-1" onClick={addCustom} disabled={draft.length >= MAX_ROLES}>{t("addCustom")}</button>
           </div>
         )}
 
-        <p className="panel text-center font-bold" aria-label={t("sectionCitizens")}>👥 {t("citizensAuto", { count: citizens })}</p>
-        {!locked && hasSniper && (
-          <div className="panel flex items-center justify-between gap-3" role="group" aria-label={t("sniperShotsLabel")}>
-            <span className="font-semibold">🎯 {t("sniperShots")}</span>
-            <div className="flex items-center gap-1">
-              <button type="button" className="btn btn-ghost min-h-12 w-12 px-0 text-xl" aria-label={t("minus")} onClick={() => { setSaved(false); setShots((n) => Math.max(1, n - 1)); }}>−</button>
-              <span className="w-8 text-center text-xl font-black" aria-live="polite">{shots}</span>
-              <button type="button" className="btn btn-ghost min-h-12 w-12 px-0 text-xl" aria-label={t("plus")} onClick={() => { setSaved(false); setShots((n) => Math.min(5, n + 1)); }}>+</button>
+        <section className="space-y-3" aria-label={t("sectionMafia")}>
+          <h3 className="text-xl font-black text-red-300">🔪 {t("sectionMafia")}</h3>
+          <div className="panel space-y-1">
+            <div className="flex items-center justify-between gap-3">
+              <span className="font-semibold">{t("mafiaCount")}</span>
+              {!locked ? (
+                <Stepper value={setup.mafiaCount} label={t("mafiaCount")} onMinus={() => changeSetup({ mafiaCount: Math.max(1, setup.mafiaCount - 1) })} onPlus={() => changeSetup({ mafiaCount: Math.min(30, setup.mafiaCount + 1) })} />
+              ) : (
+                <span className="text-xl font-black">{setup.mafiaCount}</span>
+              )}
             </div>
+            <Toggle checked={setup.boss} onChange={(v) => changeSetup({ boss: v })} label={t("bossToggle")} />
+            <Toggle checked={setup.silent} onChange={(v) => changeSetup({ silent: v })} label={t("silentToggle")} />
+            <Toggle checked={setup.specialMafia} onChange={(v) => changeSetup({ specialMafia: v })} label={t("specialMafiaToggle")} />
+            <p className="text-sm text-muted" role="status">
+              {counts ? t("mafiaSummary", { boss: counts.boss ?? 0, silent: counts.silent_mafia ?? 0, plain: counts.mafia ?? 0 }) : <span className="text-amber-300">{t("mafiaTooLow")}</span>}
+            </p>
+            <p className="text-xs text-muted">{t("plainMafiaNote")}</p>
           </div>
-        )}
-        <ul className="space-y-3">
-          {draft.filter((r) => r.key !== "citizen").map((r) => {
-            const name = r.nameEn || r.nameAr ? roleName(r, locale) || r.nameEn || r.nameAr : t("newRole");
-            const open = editing === r._k;
-            return (
-              <li key={r._k} className="panel" style={{ borderInlineStartColor: r.color, borderInlineStartWidth: 6 }}>
-                <div className="flex items-center gap-3">
-                  <span className="text-3xl" aria-hidden>{r.emoji}</span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-bold">{name}</p>
-                    <p className="text-xs text-muted">{tc(`team.${r.team}`)}</p>
-                  </div>
-                  {!locked && (
-                    <div className="flex items-center gap-1" role="group" aria-label={t("countLabel", { name })}>
-                      <button type="button" className="btn btn-ghost min-h-12 w-12 px-0 text-xl" aria-label={t("minus")} onClick={() => patch(r._k, { count: Math.max(0, r.count - 1) })}>−</button>
-                      <span className="w-8 text-center text-xl font-black" aria-live="polite">{r.count}</span>
-                      <button type="button" className="btn btn-ghost min-h-12 w-12 px-0 text-xl" aria-label={t("plus")} onClick={() => patch(r._k, { count: Math.min(30, r.count + 1) })}>+</button>
+          <ul className="space-y-3">
+            {(["boss", "silent_mafia", "mafia"] as const).map((k) => {
+              const r = byKey(k);
+              return r ? editor(r, false, false) : null;
+            })}
+            {setup.specialMafia && customMafia.map((r) => editor(r, true, true))}
+          </ul>
+          {!locked && setup.specialMafia && (
+            <button type="button" className="btn btn-ghost w-full" onClick={() => addCustom("mafia")} disabled={draft.length >= MAX_ROLES}>{t("addSpecialMafia")}</button>
+          )}
+        </section>
+
+        <section className="space-y-3" aria-label={t("sectionSpecial")}>
+          <h3 className="text-xl font-black text-gold-soft">🃏 {t("sectionSpecial")}</h3>
+          <ul className="space-y-3">
+            {cardKeys.map((k) => {
+              const r = byKey(k);
+              if (!r) return null;
+              return (
+                <div key={k} className="space-y-2">
+                  <div className="panel"><Toggle checked={setup.cards[k]} onChange={(v) => changeSetup({ cards: { ...setup.cards, [k]: v } })} label={t("cardInGame", { name: `${r.emoji} ${nameOf(r)}` })} /></div>
+                  {k === "sniper" && setup.cards.sniper && !locked && (
+                    <div className="panel flex items-center justify-between gap-3" role="group" aria-label={t("sniperShotsLabel")}>
+                      <span className="font-semibold">🎯 {t("sniperShots")}</span>
+                      <Stepper value={shots} label={t("sniperShotsLabel")} onMinus={() => { setSaved(false); setShots((n) => Math.max(1, n - 1)); }} onPlus={() => { setSaved(false); setShots((n) => Math.min(5, n + 1)); }} />
                     </div>
                   )}
-                </div>
-                <div className="mt-2 flex gap-2">
-                  <button type="button" className="btn btn-ghost min-h-12 flex-1 text-sm" aria-expanded={open} onClick={() => setEditing(open ? null : r._k)}>{tc("edit")}</button>
-                  {!locked && r.key !== "citizen" && (
-                    <button type="button" className="btn btn-ghost min-h-12 text-sm text-red-300" onClick={() => setConfirmDel(r._k)}>{tc("delete")}</button>
+                  {k === "doctor" && setup.cards.doctor && (
+                    <div className="panel"><Toggle checked={setup.doctorBlocksSniper} onChange={(v) => changeSetup({ doctorBlocksSniper: v })} label={t("doctorBlocks")} /></div>
                   )}
+                  {editor(r, false, false)}
                 </div>
-                {open && (
-                  <div className="mt-3 space-y-3">
-                    <Text label={t("nameEn")} value={r.nameEn} max={32} onChange={(v) => patch(r._k, { nameEn: v })} dir="ltr" />
-                    <Text label={t("nameAr")} value={r.nameAr} max={32} onChange={(v) => patch(r._k, { nameAr: v })} dir="rtl" />
-                    <Text label={t("descEn")} value={r.descriptionEn} max={280} area onChange={(v) => patch(r._k, { descriptionEn: v })} dir="ltr" />
-                    <Text label={t("descAr")} value={r.descriptionAr} max={280} area onChange={(v) => patch(r._k, { descriptionAr: v })} dir="rtl" />
-                    {!locked && (
-                      <>
-                        <label className="block">
-                          <span className="mb-1 block text-sm text-muted">{t("team")}</span>
-                          <select className="field" value={r.team} onChange={(e) => patch(r._k, { team: e.target.value as Team })}>
-                            <option value="citizens">{tc("team.citizens")}</option>
-                            <option value="mafia">{tc("team.mafia")}</option>
-                          </select>
-                        </label>
-                        <Text label={t("emoji")} value={r.emoji} max={8} onChange={(v) => patch(r._k, { emoji: v })} dir="ltr" />
-                        <fieldset>
-                          <legend className="mb-1 text-sm text-muted">{t("color")}</legend>
-                          <div className="flex flex-wrap gap-2">
-                            {SWATCHES.map((c) => (
-                              <button key={c} type="button" aria-label={c} aria-pressed={r.color === c} onClick={() => patch(r._k, { color: c })}
-                                className={`h-12 w-12 rounded-full border-4 ${r.color === c ? "border-white" : "border-transparent"}`} style={{ background: c }} />
-                            ))}
-                          </div>
-                        </fieldset>
-                        <label className="flex min-h-12 items-center gap-3">
-                          <input type="checkbox" className="h-6 w-6" checked={r.wakesAtNight} onChange={(e) => patch(r._k, { wakesAtNight: e.target.checked, nightOrder: e.target.checked ? (r.nightOrder ?? 9) : null })} />
-                          <span>{t("wakes")}</span>
-                        </label>
-                        {r.wakesAtNight && (
-                          <label className="block">
-                            <span className="mb-1 block text-sm text-muted">{t("order")}</span>
-                            <input className="field" dir="ltr" type="number" min={0} max={99} value={r.nightOrder ?? 9} onChange={(e) => patch(r._k, { nightOrder: Number(e.target.value) })} />
-                          </label>
-                        )}
-                      </>
-                    )}
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+              );
+            })}
+            {customCards.map((r) => editor(r, true, true))}
+          </ul>
+          {!locked && (
+            <button type="button" className="btn btn-ghost w-full" onClick={() => addCustom("citizens")} disabled={draft.length >= MAX_ROLES}>{t("addCard")}</button>
+          )}
+        </section>
+
+        <section aria-label={t("sectionCitizens")}>
+          <h3 className="mb-2 text-xl font-black text-gold-soft">🏠 {t("sectionCitizens")}</h3>
+          <p className="panel text-center font-bold">👥 {t("citizensAuto", { count: citizens })}</p>
+        </section>
 
         {!locked && (
           <div className="flex gap-2">
@@ -246,7 +303,7 @@ export function RoleManager({
         {error && <p role="alert" className="text-red-400">{error}</p>}
       </div>
       <div className="fixed inset-x-0 bottom-0 border-t border-line bg-ink/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <button type="button" className="btn btn-gold mx-auto flex w-full max-w-md" disabled={busy || !complete} onClick={save}>
+        <button type="button" className="btn btn-gold mx-auto flex w-full max-w-md" disabled={busy || !complete || !counts} onClick={save}>
           {saved ? t("saved") : t("save")}
         </button>
       </div>

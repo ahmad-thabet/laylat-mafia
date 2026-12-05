@@ -24,7 +24,7 @@ const LABELS = {
     1: ["أنشئ لعبة", "رمز اللعبة", "ملفي", "الدليل", "اللغة"],
     2: ["رمز اللعبة", "امسح للانضمام", "اللاعبون", "الأدوار"],
     3: ["اسمك", "انضم", "حفظ نتائجي"],
-    4: ["اقتراح توزيع", "المواطنون تلقائي", "عدد البطاقة", "طلقات القناص", "حفظ"],
+    4: ["قسم المافيا", "عدد المافيا", "قسم البطاقات الخاصة", "قسم المواطنين", "حفظ"],
     5: ["إجراءات خاصة", "النص", "إدارة الجولة"],
     6: ["اضغط للكشف", "الحالة"],
     7: ["الاسم", "الإحصائيات", "السجل"],
@@ -36,7 +36,7 @@ const LABELS = {
     1: ["Create game", "Game code", "Profile", "Guide", "Language"],
     2: ["Game code", "Scan to join", "Players", "Roles"],
     3: ["Your name", "Join", "Save results"],
-    4: ["Suggest deck", "Citizens auto", "Card count", "Sniper shots", "Save"],
+    4: ["Mafia section", "Number of mafia", "Special cards section", "Citizens section", "Save"],
     5: ["Special actions", "Script", "Round controls"],
     6: ["Tap to reveal", "Status"],
     7: ["Name", "Stats", "History"],
@@ -161,15 +161,19 @@ for (const L of ["ar", "en"]) {
   // 4 roles dialog
   await host.getByRole("button", { name: m.lobby.manageRoles }).click();
   await host.getByRole("button", { name: m.roles.suggest }).click();
-  for (const e of ["🤐", "🎯", "💣"]) await host.locator("li", { hasText: e }).getByRole("button", { name: m.roles.plus }).click();
+  await host.getByRole("group", { name: m.roles.mafiaCount }).getByRole("button", { name: m.roles.plus }).click();
+  await host.getByRole("checkbox", { name: new RegExp(m.roles.silentToggle.split(" (")[0].replace(/[()]/g, "")) }).check();
+  for (const e of [/🎯/, /💣/]) await host.getByRole("checkbox", { name: e }).check();
+  await host.setViewportSize({ width: 375, height: 1700 });
   await host.waitForTimeout(500);
   await snap(host, 4, [
-    [host.getByRole("button", { name: m.roles.suggest }), 0],
-    [host.locator("p", { hasText: "👥" }), 1],
-    [host.locator("li", { hasText: "🔪" }).getByRole("group"), 2],
-    [host.getByRole("group", { name: m.roles.sniperShotsLabel }), 3],
+    [host.getByRole("heading", { name: new RegExp(m.roles.sectionMafia) }), 0],
+    [host.getByRole("group", { name: m.roles.mafiaCount }), 1],
+    [host.getByRole("heading", { name: new RegExp(m.roles.sectionSpecial) }), 2],
+    [host.getByRole("heading", { name: new RegExp(m.roles.sectionCitizens) }), 3],
     [host.getByRole("button", { name: m.roles.save }), 4],
-  ]);
+  ], true);
+  await host.setViewportSize({ width: 375, height: 1100 });
   await host.getByRole("button", { name: m.roles.save }).click();
   await host.waitForTimeout(600);
   await host.getByRole("button", { name: m.common.close }).click();

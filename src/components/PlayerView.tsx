@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { ApiClientError, usePolled } from "@/lib/client";
 import { useResultLabel } from "@/lib/use-error";
-import type { MeState } from "@/lib/types";
+import { roleName, type MeState } from "@/lib/types";
 import { PlayerCard } from "./PlayerCard";
 import { CodeBig } from "./QRPanel";
 import { OfflineBanner, PlayerList } from "./common";
@@ -15,9 +15,27 @@ export function PlayerView({ code, token, onInvalid }: { code: string; token: st
   const te = useTranslations("end");
   const tc = useTranslations("common");
   const result = useResultLabel();
+  const locale = useLocale();
   const { data, error } = usePolled<MeState>(`/api/games/${code}/me`, token);
   const [awake, setAwake] = useState(false);
+  const [changed, setChanged] = useState<string | null>(null);
+  const lastDuty = useRef<{ key: string; duty: string | null } | null>(null);
   const lock = useRef<WakeLockSentinel | null>(null);
+
+  // Succession: when the duty changes inside the same round, show a banner with the new card.
+  useEffect(() => {
+    if (!data?.role) {
+      lastDuty.current = null;
+      return;
+    }
+    const key = `${data.round}:${data.dealtAt ?? ""}`;
+    const prev = lastDuty.current;
+    if (prev && prev.key === key && (prev.duty ?? null) !== (data.duty ?? null) && data.duty) {
+      setChanged(data.role.key);
+    }
+    if (!prev || prev.key !== key) setChanged(null);
+    lastDuty.current = { key, duty: data.duty ?? null };
+  }, [data]);
 
   useEffect(() => {
     if (error instanceof ApiClientError && (error.status === 401 || error.code === "GAME_NOT_FOUND")) onInvalid();
@@ -124,6 +142,16 @@ export function PlayerView({ code, token, onInvalid }: { code: string; token: st
       )}
       {data.role?.key === "sniper" && data.shotsLeft !== undefined && data.alive && (
         <p className="text-center text-sm text-muted">🎯 {t("shotsLeft", { count: data.shotsLeft })}</p>
+      )}
+      {changed && data.duty && data.alive && (
+        <div role="status" className="rounded-2xl border border-red-400 bg-red-900/40 p-3 text-center font-bold text-red-100">
+          {t("roleChanged", { role: roleName(data.role, locale) })}
+        </div>
+      )}
+      {data.duty && data.alive && (
+        <p className="text-center text-sm text-muted">
+          {data.duty === "kill" ? t("dutyKill") : data.duty === "silence" ? t("dutySilence") : t("dutyBoth")}
+        </p>
       )}
       <PlayerCard role={data.role} alive={data.alive} dealKey={`${data.round}:${data.dealtAt ?? ""}`} />
       {"wakeLock" in navigator && (

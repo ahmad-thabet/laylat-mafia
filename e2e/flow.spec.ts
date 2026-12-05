@@ -44,7 +44,7 @@ test("create, 3 players join, deal, reveal, mark dead, win, new round", async ({
   await expect(players[0].locator(".card-inner")).toHaveAttribute("data-revealed", "true");
 
   // Storyteller kills the single mafia: citizens win everywhere
-  const mafiaRow = page.locator("li", { hasText: "🔪" });
+  const mafiaRow = page.locator("li", { hasText: "👑" });
   await mafiaRow.getByRole("switch").click();
   await expect(page.getByText("Citizens win")).toBeVisible();
   await expect(players[1].getByText("Citizens win")).toBeVisible({ timeout: 10_000 });
@@ -108,7 +108,7 @@ test("profile is created on join, logs a won round, shows stats, restores by cod
   await page.getByRole("button", { name: "Start round" }).click();
   await page.getByRole("button", { name: "Confirm" }).click();
   await expect(page.getByText("Round 1")).toBeVisible();
-  await page.locator("li", { hasText: "🔪" }).getByRole("switch").click();
+  await page.locator("li", { hasText: "👑" }).getByRole("switch").click();
   await expect(page.getByText("Citizens win")).toBeVisible();
 
   // Ann opens her profile: one-time recovery code, one round logged
@@ -158,7 +158,7 @@ test("v0.5: citizens are automatic and the bomber takes a player with him (EN, 3
   await expect(page.getByText(/Citizens \(automatic\)/).first()).toBeVisible();
   await expect(page.getByText("Citizen", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Suggest deck" }).click();
-  await page.locator("li", { hasText: "💣" }).getByRole("button", { name: "More" }).click();
+  await page.getByRole("checkbox", { name: /💣/ }).check();
   await page.getByRole("button", { name: "Save roles" }).click();
   await expect(page.getByRole("button", { name: "Roles saved" })).toBeVisible();
   await page.getByRole("button", { name: "Close" }).click();
@@ -201,4 +201,24 @@ test("v0.8: help page opens from the home page (AR with annotated screenshots, E
   const enFirst = enImgs.first();
   await enFirst.scrollIntoViewIfNeeded();
   await expect.poll(async () => enFirst.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(300);
+});
+
+test("v0.10: Arabic roles dialog has the three sections and the mafia choices (RTL, 375px)", async ({ page }) => {
+  await page.goto("/ar/create");
+  await page.getByLabel("اسمك (الراوي)").fill("Host");
+  await page.getByRole("button", { name: "إنشاء اللعبة" }).click();
+  await expect(page).toHaveURL(/\/ar\/g\/[A-Z2-9]{4}$/);
+  await page.getByRole("button", { name: "الأدوار والبطاقات" }).click();
+  await expect(page.getByRole("heading", { name: /قسم المافيا/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /قسم البطاقات الخاصة/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /قسم المواطنين/ })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /زعيم المافيا/ })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /مافيا الصمت/ })).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /إضافة أنواع خاصة من المافيا/ })).toBeVisible();
+  await page.getByRole("checkbox", { name: /مافيا الصمت/ }).check();
+  await page.getByRole("button", { name: "حفظ الأدوار" }).click();
+  await expect(page.getByRole("button", { name: "تم حفظ الأدوار" })).toBeVisible();
+  // No horizontal overflow at phone width
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+  expect(overflow).toBe(false);
 });

@@ -117,7 +117,11 @@
     "resultNone": "No winner",
     "resultLine": "Round over: {result}",
     "silenced": "You are silenced this round. Do not speak.",
-    "shotsLeft": "Shots left: {count}"
+    "shotsLeft": "Shots left: {count}",
+    "roleChanged": "Your role changed: {role}",
+    "dutyKill": "You do the killing for the Mafia.",
+    "dutySilence": "You do the silencing for the Mafia.",
+    "dutyBoth": "You do the killing and the silencing for the Mafia."
   },
   "dash": {
     "round": "Round {n}",
@@ -167,12 +171,15 @@
     "shotsLeft": "{count} shots left",
     "hitMafia": "Hit a Mafia member. The Sniper stays.",
     "missed": "Not Mafia. The Sniper is out too.",
-    "noSniper": "No sniper with shots left"
+    "noSniper": "No sniper with shots left",
+    "duty_kill": "Does the killing",
+    "duty_silence": "Does the silencing",
+    "duty_both": "Kills and silences"
   },
   "script": {
     "everyoneClose": "Everyone, close your eyes.",
     "wake": "{role}, wake up and do your action.",
-    "mafiaWake": "Mafia (and the Boss), wake up and silently choose a victim. If you disagree, the Boss decides.",
+    "mafiaWake": "Mafia, wake up. The one who does the killing silently chooses a victim.",
     "detectiveWake": "Detective, wake up and check one player.",
     "doctorWake": "Doctor, wake up and protect one player.",
     "sleep": "{role}, close your eyes.",
@@ -221,12 +228,23 @@
     "bothLanguages": "Fill in both languages.",
     "confirmDelete": "Delete this role?",
     "protected": "The Citizen role is required.",
-    "sectionMafia": "Mafia types",
-    "sectionSpecial": "Special cards",
-    "sectionCitizens": "Citizens",
+    "sectionMafia": "Mafia section",
+    "sectionSpecial": "Special cards section",
+    "sectionCitizens": "Citizens section",
     "citizensAuto": "Citizens (automatic): {count}",
     "sniperShots": "Sniper shots per game",
-    "sniperShotsLabel": "Sniper shots"
+    "sniperShotsLabel": "Sniper shots",
+    "mafiaCount": "Number of mafia",
+    "bossToggle": "Mafia Boss (does the killing)",
+    "silentToggle": "Silent mafia (does the silencing)",
+    "specialMafiaToggle": "Add special mafia types",
+    "mafiaSummary": "Boss {boss} · Silent {silent} · Plain {plain}",
+    "mafiaTooLow": "The mafia number is smaller than the chosen mafia types.",
+    "doctorBlocks": "The Doctor also protects from the Sniper",
+    "addSpecialMafia": "Add special mafia",
+    "addCard": "Add custom card",
+    "plainMafiaNote": "Plain mafia replace a Boss or Silent mafia who is out.",
+    "cardInGame": "In the game: {name}"
   },
   "end": {
     "title": "Game over",
@@ -258,7 +276,8 @@
     "SNIPER_OUT": "The Sniper is already out.",
     "ALREADY_OUT": "That player is already out.",
     "NO_SHOTS_LEFT": "The Sniper has no shots left.",
-    "PLAYER_NOT_FOUND": "Player not found."
+    "PLAYER_NOT_FOUND": "Player not found.",
+    "MAFIA_COUNT_TOO_LOW": "The mafia number is smaller than the chosen mafia types."
   },
   "profile": {
     "title": "My profile",
@@ -371,12 +390,12 @@
       },
       {
         "title": "4. Roles and deck",
-        "text": "The Storyteller picks special cards only. Everyone left is a Citizen automatically.",
+        "text": "The Storyteller sets up three sections: Mafia, Special cards, and Citizens (everyone left, automatic).",
         "points": [
-          "Suggest deck fills Mafia, Detective and Doctor for the number of players.",
-          "Use + and − for each card: Mafia, Boss, Silent mafia, Detective, Doctor, Sniper, Suicide bomber.",
+          "Mafia section: choose how many mafia. Tick Boss (does the killing) and Silent mafia (does the silencing). The rest are plain mafia, who take the place of a Boss or Silent mafia who is out. Tick the last box to add special mafia types.",
+          "Special cards section: tick Detective, Doctor, Sniper and Suicide bomber to put each one in the game. With a Sniper you set his shots per game.",
+          "Suggest deck fills the sections for the number of players.",
           "Citizens are automatic: the count is shown and cannot be changed.",
-          "With a Sniper you can set how many shots he has per game.",
           "Press Save roles, close, then start the round."
         ]
       },
@@ -387,6 +406,7 @@
           "The script: read it aloud step by step and press Next step.",
           "Switch to day or night.",
           "Special actions: the Sniper shoots, the Silent mafia silences a player.",
+          "Each mafia player shows who does the killing and who does the silencing. When one of them is out, a random plain mafia takes the duty.",
           "Switch a player to Eliminated when they are out. When the Suicide bomber goes, the app asks who he takes with him.",
           "When the round ends the app announces the winner. New round redeals roles without rejoining."
         ]
@@ -397,6 +417,7 @@
         "points": [
           "Tap the card to reveal your role. It hides again after a few seconds.",
           "An Alive or Eliminated badge shows at the top.",
+          "If a Boss or Silent mafia is out, a plain mafia takes the duty: the card changes at once and a banner says Your role changed.",
           "If you are silenced, a message shows for that round.",
           "Keep screen on stops the phone from sleeping during play."
         ]
