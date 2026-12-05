@@ -11,14 +11,32 @@ export function OfflineBanner() {
   );
 }
 
+/** Small verified sign shown after a name. One look for every screen; the label is read by screen readers. */
+export function VerifiedBadge({ className = "h-4 w-4" }: { className?: string }) {
+  const t = useTranslations("common");
+  return (
+    <svg
+      role="img"
+      aria-label={t("verified")}
+      data-testid="verified-badge"
+      viewBox="0 0 20 20"
+      className={`inline-block shrink-0 align-[-0.15em] text-sky-400 ${className}`}
+    >
+      <title>{t("verified")}</title>
+      <circle cx="10" cy="10" r="10" fill="currentColor" />
+      <path d="M5.5 10.5l3 3 6-6.5" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export function PlayerList({
   players,
   meCount,
   children,
 }: {
-  players: { id: string; name: string }[];
+  players: { id: string; name: string; verified?: boolean }[];
   meCount?: boolean;
-  children?: (p: { id: string; name: string }) => React.ReactNode;
+  children?: (p: { id: string; name: string; verified?: boolean }) => React.ReactNode;
 }) {
   const t = useTranslations("lobby");
   return (
@@ -28,8 +46,11 @@ export function PlayerList({
         {players.length === 0 && <li className="text-muted">{t("emptyPlayers")}</li>}
         {players.map((p) => (
           <li key={p.id} className="flex min-h-12 items-center justify-between gap-2 rounded-xl bg-navy px-4">
-            <span dir="auto" className="truncate font-semibold" style={{ unicodeBidi: "plaintext" }}>
-              {p.name}
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span dir="auto" className="truncate font-semibold" style={{ unicodeBidi: "plaintext" }}>
+                {p.name}
+              </span>
+              {p.verified && <VerifiedBadge />}
             </span>
             {children?.(p)}
           </li>

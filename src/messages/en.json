@@ -39,7 +39,8 @@
     "team": {
       "mafia": "Mafia",
       "citizens": "Citizens"
-    }
+    },
+    "verified": "Verified"
   },
   "home": {
     "codePlaceholder": "Game code",
@@ -69,7 +70,8 @@
     "nameLabel": "Your name (Storyteller)",
     "namePlaceholder": "Storyteller name",
     "submit": "Create game",
-    "creating": "Creating..."
+    "creating": "Creating...",
+    "signedInAs": "Storyteller: {name}. Taken from your profile."
   },
   "join": {
     "title": "Join game",
@@ -391,7 +393,9 @@
     "emojiNotEmoji": "That's not an emoji",
     "emojiOneOnly": "Use exactly one emoji",
     "emojiOldPhones": "May not appear on older phones",
-    "currentEmoji": "Current"
+    "currentEmoji": "Current",
+    "verifiedNote": "Verified by the admin. Changing your name removes the verified sign.",
+    "savedUnverified": "Saved. The verified sign was removed because the name changed."
   },
   "admin": {
     "title": "Admin",
@@ -467,7 +471,13 @@
     "alive": "alive",
     "dead": "out",
     "removedList": "Removed players",
-    "noOutcome": "In progress"
+    "noOutcome": "In progress",
+    "verify": "Verify",
+    "unverify": "Remove verification",
+    "verifiedLabel": "Verified",
+    "confirmVerify": "Verify this member? A verified sign will show next to their name.",
+    "confirmUnverify": "Remove the verified sign from this member?",
+    "verifiedHelp": "Only verify someone you have confirmed in person. Changing the name removes the sign."
   },
   "help": {
     "title": "User guide",

@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
+import { VerifiedBadge } from "./common";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { apiFetch, clearToken, profileKey, readToken } from "@/lib/client";
 
-type Me = { name: string; avatar: string };
+type Me = { name: string; avatar: string; verified?: boolean };
 
 export function IdentityChip() {
   const th = useTranslations("home");
@@ -19,7 +20,7 @@ export function IdentityChip() {
       return;
     }
     apiFetch<{ profile: Me }>("/api/profile", { token: tk })
-      .then((d) => setMe({ name: d.profile.name, avatar: d.profile.avatar }))
+      .then((d) => setMe({ name: d.profile.name, avatar: d.profile.avatar, verified: !!d.profile.verified }))
       .catch(() => {
         clearToken(profileKey);
         setMe(null);
@@ -51,6 +52,7 @@ export function IdentityChip() {
         <span dir="auto" className="truncate font-bold" style={{ unicodeBidi: "plaintext" }}>
           {th("hi", { name: me.name })}
         </span>
+        {me.verified && <VerifiedBadge />}
       </button>
       {menu && (
         <div role="menu" className="panel absolute end-0 z-10 mt-1 w-full space-y-1">

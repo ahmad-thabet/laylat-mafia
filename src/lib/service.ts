@@ -36,7 +36,7 @@ import {
 } from "./game-logic";
 import { bearer, generateToken, hashToken, verifyToken } from "./tokens";
 import { rateLimit } from "./rate-limit";
-import { clearRoundLog, logRound, profileSnapshotForJoin } from "./profiles";
+import { clearRoundLog, logRound, profileSnapshotForJoin, verifiedPlayerIds } from "./profiles";
 
 const { removals, games, players, roles, rounds, assignments, nightRounds, nightActions } = schema;
 
@@ -100,9 +100,13 @@ async function activePlayers(db: Db | Tx, gameId: string) {
 
 // ---------- create / public / join ----------
 
-export async function createGame(req: Request, input: { storytellerName: string; locale: "en" | "ar" }) {
+export async function createGame(req: Request, input: { storytellerName?: string; locale: "en" | "ar"; profileToken?: string }) {
   await rateLimit(req, "create", 20);
   const db = await getDb();
+  // A signed-in creator's name comes from the profile (the server decides, not the form). A bad token never blocks: the typed name is used.
+  const prof = await profileSnapshotForJoin(db, input.profileToken);
+  const storytellerName = prof?.name ?? input.storytellerName;
+  if (!storytellerName) throw new ApiError(400, "BAD_REQUEST", "Name required");
   const token = generateToken();
   for (let attempt = 0; attempt < 10; attempt++) {
     const code = generateCode();
@@ -110,7 +114,7 @@ export async function createGame(req: Request, input: { storytellerName: string;
       await db.transaction(async (tx) => {
         const [g] = await tx
           .insert(games)
-          .values({ code, screenCode: generateScreenCode(), storytellerTokenHash: hashToken(token), storytellerName: input.storytellerName })
+          .values({ code, screenCode: generateScreenCode(), storytellerTokenHash: hashToken(token), storytellerName, storytellerProfileId: prof?.id ?? null })
           .returning();
         const startCounts = deriveCounts(DEFAULT_SETUP, DEFAULT_ROLES.map((r) => ({ key: r.key, team: r.team, count: 0 }))) ?? {};
         await tx.insert(roles).values(
@@ -220,6 +224,13 @@ export async function authStoryteller(req: Request, rawCode: string) {
 
 // ---------- player state ----------
 
+/** The storyteller shows the sign only while their profile is verified and still has the name used for the game. */
+async function storytellerVerified(db: Db | Tx, game: Game): Promise<boolean> {
+  if (!game.storytellerProfileId) return false;
+  const ids = await verifiedPlayerIds(db, [{ id: "st", name: game.storytellerName, profileId: game.storytellerProfileId }]);
+  return ids.has("st");
+}
+
 export async function playerState(game: Game, player: Player, db: Db) {
   const base = {
     code: game.code,
@@ -230,11 +241,14 @@ export async function playerState(game: Game, player: Player, db: Db) {
     playerStatus: player.status,
     dealtAt: null as string | null,
     storytellerName: game.storytellerName,
+    storytellerVerified: await storytellerVerified(db, game),
   };
   if (player.status === "kicked") {
-    return { ...base, alive: false, players: [] as { id: string; name: string }[] };
+    return { ...base, alive: false, players: [] as { id: string; name: string; verified: boolean }[] };
   }
-  const roster = (await activePlayers(db, game.id)).map((p) => ({ id: p.id, name: p.name }));
+  const rosterRows = await activePlayers(db, game.id);
+  const rosterVerified = await verifiedPlayerIds(db, rosterRows);
+  const roster = rosterRows.map((p) => ({ id: p.id, name: p.name, verified: rosterVerified.has(p.id) }));
   const lastEnded = await db
     .select({ winner: rounds.winner })
     .from(rounds)
@@ -275,7 +289,7 @@ export async function playerState(game: Game, player: Player, db: Db) {
       }
     }
   }
-  return out as typeof base & { alive: boolean; players: { id: string; name: string }[]; lastWinner?: Winner | null; role?: ReturnType<typeof publicRole>; silenced?: boolean; shotsLeft?: number };
+  return out as typeof base & { alive: boolean; players: { id: string; name: string; verified: boolean }[]; lastWinner?: Winner | null; role?: ReturnType<typeof publicRole>; silenced?: boolean; shotsLeft?: number };
 }
 
 export async function setPlayerLocale(req: Request, rawCode: string, locale: "en" | "ar") {
@@ -306,12 +320,14 @@ export async function adminState(game: Game, db: Db) {
     const rows = await db.select().from(assignments).where(eq(assignments.roundId, rd.id));
     for (const a of rows) assign.set(a.playerId, a);
   }
+  const verifiedSet = await verifiedPlayerIds(db, playerRows);
   const playerList = playerRows.map((p) => {
     const a = assign.get(p.id);
     const r = a ? roleById.get(a.roleId) : undefined;
     return {
       id: p.id,
       name: p.name,
+      verified: verifiedSet.has(p.id),
       status: p.status,
       alive: a ? a.alive : p.alive,
       role: r ? publicRole(r) : null,
@@ -332,6 +348,7 @@ export async function adminState(game: Game, db: Db) {
       round: game.currentRound,
       winner: game.winner,
       storytellerName: game.storytellerName,
+      storytellerVerified: await storytellerVerified(db, game),
     },
     players: playerList,
     kickedCount: kicked[0].n,
@@ -534,17 +551,18 @@ export async function screenState(rawCode: string) {
   const [g] = await db.select().from(games).where(eq(games.screenCode, code)).limit(1);
   if (!g || g.status === "ended") throw notFound;
   const roster = await activePlayers(db, g.id);
+  const vSet = await verifiedPlayerIds(db, roster);
   const base = { etag: `W/"${g.version}-${g.screenVersion}"`, status: g.status as "lobby" | "playing", round: g.currentRound };
   const rd = g.status === "playing" ? await currentRound(db, g) : null;
   if (!rd) {
-    return { ...base, alive: roster.map((p) => ({ name: p.name })), result: null, end: null };
+    return { ...base, alive: roster.map((p) => ({ name: p.name, verified: vSet.has(p.id) })), result: null, end: null };
   }
   const night = await latestNight(db, rd.id);
   const ps = await roundPlayers(db, g, rd.id);
   const pending = night?.state === "committed";
   const before = pending ? new Map((night!.undo as { assignments: { id: string; alive: boolean }[] }).assignments.map((a) => [a.id, a.alive])) : null;
   const aliveNow = (p: RoundPlayer) => (before ? (before.get(p.id) ?? p.alive) : p.alive);
-  const alive = ps.filter(aliveNow).map((p) => ({ name: p.name }));
+  const alive = ps.filter(aliveNow).map((p) => ({ name: p.name, verified: vSet.has(p.id) }));
   let result: { deaths: string[]; silenced: string[] } | null = null;
   if (night?.state === "revealed" && night.result) {
     const r = (night.result as { result: ReturnType<typeof resolveNight> }).result;

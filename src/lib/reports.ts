@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { ApiError } from "./errors";
 import { durationMinutes, playerMetrics, reportName } from "./metrics";
+import { verifiedPlayerIds } from "./profiles";
 
 const { profiles, profileLogs, games, players, rounds, roles, assignments, nightRounds, removals } = schema;
 
@@ -27,6 +28,7 @@ export async function gameReport(code: string) {
   const rds = await db.select().from(rounds).where(eq(rounds.gameId, g.id)).orderBy(asc(rounds.number));
   const rs = await db.select().from(roles).where(eq(roles.gameId, g.id)).orderBy(asc(roles.sortOrder));
   const ps = await db.select().from(players).where(eq(players.gameId, g.id)).orderBy(asc(players.joinedAt));
+  const vSet = await verifiedPlayerIds(db, ps);
   const nameOf = new Map(ps.map((p) => [p.id, reportName({ name: p.name, snapshotName: p.snapshotName })]));
   const roleOf = new Map(rs.map((r) => [r.id, r]));
 
@@ -66,7 +68,7 @@ export async function gameReport(code: string) {
   return {
     game: { code: g.code, status: g.status, storyteller: g.storytellerName, createdAt: g.createdAt, round: g.currentRound, winner: g.winner },
     setup: g.setup,
-    players: ps.map((p) => ({ name: reportName({ name: p.name, snapshotName: p.snapshotName }), emoji: p.snapshotEmoji, status: p.status })),
+    players: ps.map((p) => ({ name: reportName({ name: p.name, snapshotName: p.snapshotName }), emoji: p.snapshotEmoji, status: p.status, verified: vSet.has(p.id) })),
     rounds: rounds_,
     removals: rem.map((r) => ({ name: r.playerName, round: r.roundNumber, reason: r.reason })),
     hasNightLog: rounds_.some((r) => r.timeline.length > 0),

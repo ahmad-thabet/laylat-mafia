@@ -6,13 +6,14 @@ import { useErrorText } from "@/lib/use-error";
 import { formatDate, formatDateTime, formatNumber, formatPercent } from "@/lib/format";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ReportBuilder } from "./ReportBuilder";
+import { VerifiedBadge } from "./common";
 
 type Role = { key: string; nameEn: string; nameAr: string; emoji: string };
 type Summary = { removalsByReason?: Record<string, number>; profiles: number; logs: number; games: number; gamesByStatus: Record<string, number>; overall: { winRate: number } };
-type Row = { id: string; name: string; avatar: string; createdAt: string; lastSeenAt: string; games: number; wins: number };
+type Row = { id: string; name: string; avatar: string; verified: boolean; createdAt: string; lastSeenAt: string; games: number; wins: number };
 type GameRow = { code: string; status: string; round: number; storyteller: string; players: number; lastActivityAt: string };
 type Detail = {
-  profile: { id: string; name: string; avatar: string; createdAt: string; lastSeenAt: string };
+  profile: { id: string; name: string; avatar: string; verified: boolean; createdAt: string; lastSeenAt: string };
   stats: { games: number; wins: number; winRate: number; byRole: (Role & { games: number; wins: number })[] };
   logs: { id: string; gameCode: string; round: number; role: Role; team: string; won: boolean; survived: boolean; playedAt: string }[];
 };
@@ -32,7 +33,7 @@ type PlayerReport = {
 };
 type GameReport = {
   game: { code: string; status: string; storyteller: string; createdAt: string; round: number; winner: string | null };
-  players: { name: string; emoji: string | null; status: string }[];
+  players: { name: string; emoji: string | null; status: string; verified?: boolean }[];
   rounds: {
     number: number;
     winner: string | null;
@@ -128,6 +129,18 @@ export function AdminClient() {
         await apiFetch(`/api/owner/profiles/${id}`, { method: "DELETE" });
         setDetail(null);
         await load();
+      },
+    });
+  const setVerified = (id: string, verified: boolean) =>
+    setConfirm({
+      message: verified ? t("confirmVerify") : t("confirmUnverify"),
+      run: async () => {
+        try {
+          await apiFetch(`/api/owner/profiles/${id}/verify`, { method: "POST", body: { verified } });
+          await Promise.all([load(), detail?.profile.id === id ? open(id) : Promise.resolve()]);
+        } catch (e) {
+          setError(errText(e));
+        }
       },
     });
   const issueCode = (id: string) =>
@@ -311,7 +324,7 @@ export function AdminClient() {
                       {shownRows.map((r) => (
                         <tr key={r.id} className="border-t border-line">
                           <td className={td}>
-                            <span className="emoji-font">{r.avatar}</span> <bdi>{r.name}</bdi>
+                            <span className="emoji-font">{r.avatar}</span> <bdi>{r.name}</bdi>{r.verified && <> <VerifiedBadge /></>}
                           </td>
                           <td className={td}>{formatNumber(r.wins, locale)}/{formatNumber(r.games, locale)}</td>
                           <td className={td}>{fmt(r.lastSeenAt, locale)}</td>
@@ -329,7 +342,7 @@ export function AdminClient() {
                     <li key={r.id} className="flex items-center justify-between gap-2 rounded-xl bg-navy px-3 py-2">
                       <span className="min-w-0">
                         <span className="block truncate font-semibold">
-                          <span className="emoji-font">{r.avatar}</span> <bdi>{r.name}</bdi>
+                          <span className="emoji-font">{r.avatar}</span> <bdi>{r.name}</bdi>{r.verified && <> <VerifiedBadge /></>}
                         </span>
                         <span className="block text-xs text-muted">
                           {formatNumber(r.wins, locale)}/{formatNumber(r.games, locale)} · {fmt(r.lastSeenAt, locale)}
@@ -419,7 +432,7 @@ export function AdminClient() {
           </button>
           <section className="panel space-y-2">
             <h2 className="text-lg font-bold">
-              <span className="emoji-font">{detail.profile.avatar}</span> <bdi>{detail.profile.name}</bdi>
+              <span className="emoji-font">{detail.profile.avatar}</span> <bdi>{detail.profile.name}</bdi>{detail.profile.verified && <> <VerifiedBadge className="h-5 w-5" /></>}
             </h2>
             <p className="text-xs text-muted">
               {t("created")}: {fmt(detail.profile.createdAt, locale)} · {t("lastSeen")}: {fmt(detail.profile.lastSeenAt, locale)}
@@ -487,6 +500,15 @@ export function AdminClient() {
                 <button type="button" className="btn btn-ghost mt-2 w-full" onClick={() => setNewCode(null)}>{t("dismissCode")}</button>
               </div>
             )}
+            <p className="text-xs text-muted">{t("verifiedHelp")}</p>
+            <button
+              type="button"
+              className="btn btn-ghost w-full"
+              data-testid="verify-toggle"
+              onClick={() => setVerified(detail.profile.id, !detail.profile.verified)}
+            >
+              {detail.profile.verified ? t("unverify") : t("verify")}
+            </button>
             <button type="button" className="btn btn-danger w-full" onClick={() => delProfile(detail.profile.id)}>
               {t("delete")}
             </button>
@@ -530,7 +552,18 @@ export function AdminClient() {
             <p>
               {t("outcome")}: {gameRep.game.winner ? t(`winner_${gameRep.game.winner}` as "winner_none") : t("noOutcome")}
             </p>
-            <p>{t("players")}: {gameRep.players.length === 0 ? "—" : gameRep.players.map((p) => `${p.emoji ?? ""} ${p.name || t("deletedPlayer")}`.trim()).join("، ")}</p>
+            <p>
+              {t("players")}:{" "}
+              {gameRep.players.length === 0
+                ? "—"
+                : gameRep.players.map((p, i) => (
+                    <span key={i}>
+                      {i > 0 && "، "}
+                      {`${p.emoji ?? ""} ${p.name || t("deletedPlayer")}`.trim()}
+                      {p.verified && <> <VerifiedBadge /></>}
+                    </span>
+                  ))}
+            </p>
           </section>
           {gameRep.rounds.map((r) => (
             <section key={r.number} className="panel mt-4 space-y-2 text-sm">
