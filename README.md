@@ -140,3 +140,5 @@ MIT
 - v0.17.0: help steps are collapsible and numbered once, a TV screen button on the home page, and the theme now persists when switching language.
 
 - v0.18.0: admins can verify members (a small verified sign shows next to their name); a signed-in creator's storyteller name comes from their profile.
+
+- v0.18.1: mafia duties always keep a living holder: when the Boss or Silent mafia is out the duty passes to a plain mafia, then a special mafia, then the other of Boss and Silent mafia.

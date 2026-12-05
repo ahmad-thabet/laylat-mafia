@@ -108,7 +108,7 @@ describe("succeedMafia", () => {
     expect(ch.get("p2")).toBe("kill");
     expect(ch.has("p1")).toBe(false);
   });
-  it("special mafia are in the pool, silent mafia and boss are not", () => {
+  it("special mafia are in the pool and are preferred over silent mafia and boss", () => {
     const ch = succeedMafia(
       [mk("b", "boss", false, "kill"), mk("s", "silent_mafia", true, "silence"), mk("c", "custom_1")],
       first,
@@ -116,10 +116,57 @@ describe("succeedMafia", () => {
     expect(ch.get("c")).toBe("kill");
     expect(ch.has("s")).toBe(false);
   });
-  it("the duty is lost when no plain or special mafia is alive", () => {
+  it("v0.18.1: with the Boss out and no plain mafia, the Silent mafia takes the killing and keeps silencing", () => {
     const ch = succeedMafia([mk("b", "boss", false, "kill"), mk("s", "silent_mafia", true, "silence")], first);
     expect(ch.get("b")).toBeNull();
-    expect([...ch.keys()]).toEqual(["b"]);
+    expect(ch.get("s")).toBe("both");
+  });
+  it("v0.18.1: with the Silent mafia out and no plain mafia, the Boss takes the silencing", () => {
+    const ch = succeedMafia([mk("b", "boss", true, "kill"), mk("s", "silent_mafia", false, "silence")], first);
+    expect(ch.get("s")).toBeNull();
+    expect(ch.get("b")).toBe("both");
+  });
+  it("v0.18.1 order: Boss out -> plain mafia first, even when special mafia and the Silent mafia are alive", () => {
+    const ch = succeedMafia(
+      [mk("b", "boss", false, "kill"), mk("s", "silent_mafia", true, "silence"), mk("c", "custom_1"), mk("p", "mafia")],
+      first,
+    );
+    expect(ch.get("p")).toBe("kill");
+    expect(ch.has("s")).toBe(false);
+    expect(ch.has("c")).toBe(false);
+  });
+  it("v0.18.1 order: Silent mafia out -> plain mafia first", () => {
+    const ch = succeedMafia([mk("b", "boss", true, "kill"), mk("s", "silent_mafia", false, "silence"), mk("c", "custom_1"), mk("p", "mafia")], first);
+    expect(ch.get("p")).toBe("silence");
+    expect(ch.has("b")).toBe(false);
+  });
+  it("v0.18.1 order: no plain mafia -> special mafia, then the other Boss or Silent mafia", () => {
+    expect(succeedMafia([mk("b", "boss", false, "kill"), mk("s", "silent_mafia", true, "silence"), mk("c", "custom_1")], first).get("c")).toBe("kill");
+    expect(succeedMafia([mk("b", "boss", false, "kill"), mk("s", "silent_mafia", true, "silence")], first).get("s")).toBe("both");
+    expect(succeedMafia([mk("b", "boss", true, "kill"), mk("s", "silent_mafia", false, "silence")], first).get("b")).toBe("both");
+  });
+  it("v0.18.1: killer and silencer are always held while any mafia is alive (every removal order)", () => {
+    const keys = ["boss", "silent_mafia", "mafia", "mafia"];
+    const perms = [[0, 1, 2, 3], [1, 0, 2, 3], [2, 3, 0, 1], [3, 0, 2, 1], [0, 2, 1, 3], [1, 3, 0, 2]];
+    for (const order of perms) {
+      let ps = keys.map((k, i) => mk(`m${i}`, k, true, i === 0 ? "kill" : i === 1 ? "silence" : null));
+      for (const idx of order) {
+        ps = ps.map((p) => (p.id === `m${idx}` ? { ...p, alive: false } : p));
+        const ch = succeedMafia(ps, first);
+        ps = ps.map((p) => (ch.has(p.id) ? { ...p, duty: ch.get(p.id)! } : p));
+        const living = ps.filter((p) => p.alive);
+        if (living.length === 0) continue;
+        const duties = living.map((p) => p.duty);
+        expect(duties.some((d) => d === "kill" || d === "both"), `kill after ${order}`).toBe(true);
+        expect(duties.some((d) => d === "silence" || d === "both"), `silence after ${order}`).toBe(true);
+      }
+    }
+  });
+  it("the duty is lost only when no mafia is alive", () => {
+    const ch = succeedMafia([mk("b", "boss", false, "kill"), mk("s", "silent_mafia", false, "silence")], first);
+    expect(ch.get("b")).toBeNull();
+    expect(ch.get("s")).toBeNull();
+    expect([...ch.values()].every((v) => v === null)).toBe(true);
   });
   it("both duties go to one successor", () => {
     const ch = succeedMafia([mk("b", "boss", false, "both"), mk("p1", "mafia"), mk("p2", "mafia")], first);
@@ -278,13 +325,29 @@ describe("duties and succession through the API", () => {
     expect(c.players.find((p: AP) => p.id === by("boss")[0].id).duty).toBeNull();
   });
 
-  it("the duty is lost when no plain or special mafia is left", async () => {
+  it("v0.18.1: with the Boss out and no plain mafia left, the Silent mafia takes the killing and keeps silencing", async () => {
     const { g, by } = await started();
     for (const p of by("mafia")) await post(alivePost, g, { playerId: p.id, alive: false });
     await post(alivePost, g, { playerId: by("boss")[0].id, alive: false });
     const b = await admin(g);
-    expect(b.players.filter((p: AP) => p.duty === "kill")).toHaveLength(0);
-    expect(b.players.find((p: AP) => p.id === by("silent_mafia")[0].id).duty).toBe("silence");
+    expect(b.players.find((p: AP) => p.id === by("silent_mafia")[0].id).duty).toBe("both");
+    expect(b.players.find((p: AP) => p.id === by("boss")[0].id).duty).toBeNull();
+  });
+
+  it("v0.18.1: removing the Boss with the remove-player action hands the killing to the Silent mafia", async () => {
+    const { g, by } = await started();
+    for (const p of by("mafia")) await post(alivePost, g, { playerId: p.id, alive: false });
+    expect((await post(kickPost, g, { playerId: by("boss")[0].id })).status).toBe(200);
+    const b = await admin(g);
+    expect(b.players.find((p: AP) => p.id === by("silent_mafia")[0].id).duty).toBe("both");
+  });
+
+  it("v0.18.1: removing the Silent mafia with no plain mafia left hands the silencing to the Boss", async () => {
+    const { g, by } = await started();
+    for (const p of by("mafia")) await post(alivePost, g, { playerId: p.id, alive: false });
+    expect((await post(kickPost, g, { playerId: by("silent_mafia")[0].id })).status).toBe(200);
+    const b = await admin(g);
+    expect(b.players.find((p: AP) => p.id === by("boss")[0].id).duty).toBe("both");
   });
 
   it("a lone mafia holds both duties", async () => {

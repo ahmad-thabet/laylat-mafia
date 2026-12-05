@@ -215,9 +215,12 @@ export interface SuccessionPlayer extends DutyPlayer {
 const addDuty = (a: MafiaDuty | null, b: MafiaDuty): MafiaDuty => (a && a !== b ? "both" : b);
 
 /**
- * When a duty holder is out, a random alive plain or special mafia takes the duty
- * (preferring one without a duty). A holder of both duties passes both to one successor.
- * With no successor the duty is lost. Returns only the changed duties (null = none).
+ * When a duty holder is out (dead or removed), the duty passes in this order:
+ * 1. a random alive plain mafia (preferring one without a duty),
+ * 2. else a random alive special mafia (custom mafia card),
+ * 3. else the other alive Boss or Silent mafia, who may then hold both duties.
+ * A holder of both duties passes both to one successor. With no mafia left alive the duty is lost.
+ * Returns only the changed duties (null = none).
  */
 export function succeedMafia(
   players: readonly SuccessionPlayer[],
@@ -229,12 +232,14 @@ export function succeedMafia(
     const duty = lost.duty!;
     next.set(lost.id, null);
     changes.set(lost.id, null);
-    const pool = players.filter((p) => p.alive && (p.group === "mafia_plain" || p.group === "mafia_special"));
+    const alive = players.filter((p) => p.alive && p.id !== lost.id);
+    const pool =
+      [alive.filter((p) => p.group === "mafia_plain"), alive.filter((p) => p.group === "mafia_special"), alive].find((t) => t.length > 0) ?? [];
     if (pool.length === 0) continue;
     const free = pool.filter((p) => !next.get(p.id));
     const from = free.length ? free : pool;
     const heir = from[rand(from.length)];
-    const merged = addDuty(next.get(heir.id) ?? null, duty === "both" ? "both" : duty);
+    const merged = addDuty(next.get(heir.id) ?? null, duty);
     next.set(heir.id, merged);
     changes.set(heir.id, merged);
   }
