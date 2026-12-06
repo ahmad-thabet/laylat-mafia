@@ -22,6 +22,7 @@ test("Storyteller removes a player with a reason; it is logged and the player se
   await page.screenshot({ path: "test-results/removal-dialog-en.png" });
   await confirm.click();
   await expect(page.getByText("Removed players")).toBeVisible();
+  await page.getByTestId("removal-log").locator("summary").click(); // log is collapsible since v0.20
   await expect(page.getByText("Shouted a role", { exact: false })).toBeVisible();
   await ctx.close();
 });

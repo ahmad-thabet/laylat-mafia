@@ -155,3 +155,5 @@ MIT
 - v0.18.6: Dependabot is limited to one open pull request at a time.
 
 - v0.19.0: accessibility and touch: WCAG-checked theme contrast in dark and light, role-card text auto-darkened to stay readable, labeled controls, a focus-trapped confirmation dialog, eliminated players marked in text on the TV screen, 44px+ touch targets, and full prefers-reduced-motion support.
+
+- v0.20.0: storyteller screen navigation: the players list sits right after the script with name search and alive/eliminated filters, the script stepper shows step progress with a pinned Next-step button, the removal log and lobby QR code collapse into summaries, and Start Round stays pinned in thumb reach.

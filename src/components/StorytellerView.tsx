@@ -101,8 +101,8 @@ function RemovalLog({ data }: { data: AdminState }) {
   const t = useTranslations("removal");
   if (!data.removals?.length) return null;
   return (
-    <section className="panel space-y-2" aria-label={t("logTitle")}>
-      <h2 className="font-bold">{t("logTitle")}</h2>
+    <details className="panel space-y-2" data-testid="removal-log">
+      <summary className="min-h-12 cursor-pointer py-2 font-bold">{t("logTitle")}</summary>
       <ul className="space-y-1 text-sm">
         {data.removals.map((r) => (
           <li key={r.id} dir="auto">
@@ -112,7 +112,7 @@ function RemovalLog({ data }: { data: AdminState }) {
           </li>
         ))}
       </ul>
-    </section>
+    </details>
   );
 }
 
@@ -143,6 +143,7 @@ function Lobby({
   const locale = useLocale();
   const [rolesOpen, setRolesOpen] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [qrOpen, setQrOpen] = useState(() => data.players.length === 0);
   const n = data.players.length;
   const last = data.rounds.filter((r) => r.ended).at(-1);
 
@@ -165,7 +166,13 @@ function Lobby({
           {tc("round")} {last.number}: {result(last.winner)}
         </p>
       )}
-      <QRPanel code={data.game.code} />
+      <details className="panel" open={qrOpen} onToggle={(e) => setQrOpen(e.currentTarget.open)}>
+        <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-2 py-1 font-bold">
+          {t("qrTitle")}
+          <span dir="ltr" className="rounded-full bg-navy px-3 py-1 text-sm font-black tracking-[0.2em] text-gold-soft">{data.game.code}</span>
+        </summary>
+        <QRPanel code={data.game.code} bare />
+      </details>
       <PlayerList players={data.players}>
         {(p) => (
           <button
@@ -202,9 +209,11 @@ function Lobby({
       <ScreenPanel data={data} act={act} ask={ask} />
       <WakeOrderEditor data={data} act={act} />
       <p className="text-center text-sm text-muted">{n < MIN_PLAYERS_HARD ? t("needMore") : t("hint")}</p>
-      <button type="button" className="btn btn-gold w-full text-lg" disabled={n < MIN_PLAYERS_HARD || starting} onClick={onStart}>
-        {starting ? t("starting") : t("startRound")}
-      </button>
+      <div className="sticky bottom-4 z-20">
+        <button type="button" className="btn btn-gold w-full text-lg" disabled={n < MIN_PLAYERS_HARD || starting} onClick={onStart}>
+          {starting ? t("starting") : t("startRound")}
+        </button>
+      </div>
       <button type="button" className="btn btn-danger w-full" onClick={() => ask(t("confirmEndGame"), () => void act("end-game"))}>
         {t("endGame")}
       </button>
@@ -246,6 +255,8 @@ function Dashboard({ data, act, ask, remove }: { data: AdminState; act: Act; ask
   const [menu, setMenu] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [pick, setPick] = useState<null | { kind: "sniper" | "silence" | "bomber"; bomberId?: string }>(null);
+  const [query, setQuery] = useState("");
+  const [tab, setTab] = useState<"all" | "alive" | "dead">("all");
 
   useEffect(() => setStep(0), [phase, round]);
 
@@ -268,6 +279,8 @@ function Dashboard({ data, act, ask, remove }: { data: AdminState; act: Act; ask
   const rows = [...data.players]
     .map((p) => ({ ...p, alive: optimistic[p.id] ?? p.alive }))
     .sort((a, b) => Number(b.alive) - Number(a.alive));
+  const q = query.trim().toLowerCase();
+  const filtered = rows.filter((p) => (tab === "all" || (tab === "alive") === p.alive) && (!q || p.name.toLowerCase().includes(q)));
 
   const copySummary = async () => {
     const lines = [`${data.game.code}`, ...data.rounds.filter((r) => r.ended).map((r) => `${tc("round")} ${r.number}: ${result(r.winner)}`)];
@@ -345,11 +358,16 @@ function Dashboard({ data, act, ask, remove }: { data: AdminState; act: Act; ask
 
       {!winner && steps.length > 0 && (
         <section className="panel" aria-label={t("script")}>
-          <div className="mb-2 flex items-center justify-between">
+          <div className="mb-2 flex items-center justify-between gap-2">
             <h2 className="font-bold">{t("script")}</h2>
-            <button type="button" className="btn btn-ghost min-h-12 px-3 text-sm" onClick={() => void act("phase", { phase: phase === "night" ? "day" : "night" })}>
-              {phase === "night" ? t("toDay") : t("toNight")}
-            </button>
+            <div className="flex items-center gap-3">
+              <p className="text-sm text-muted" aria-live="polite">
+                {t("stepOf", { step: Math.min(step + 1, steps.length), total: steps.length })}
+              </p>
+              <button type="button" className="btn btn-ghost min-h-12 px-3 text-sm" onClick={() => void act("phase", { phase: phase === "night" ? "day" : "night" })}>
+                {phase === "night" ? t("toDay") : t("toNight")}
+              </button>
+            </div>
           </div>
           <ol className="space-y-1.5">
             {steps.map((s, i) => (
@@ -362,9 +380,11 @@ function Dashboard({ data, act, ask, remove }: { data: AdminState; act: Act; ask
               </li>
             ))}
           </ol>
-          <button type="button" className="btn btn-gold mt-3 w-full" disabled={step >= steps.length} onClick={() => setStep((s) => s + 1)}>
-            {step >= steps.length ? t("scriptDone") : t("nextStep")}
-          </button>
+          <div className="sticky bottom-20 z-20 mt-3">
+            <button type="button" className="btn btn-gold w-full" disabled={step >= steps.length} onClick={() => setStep((s) => s + 1)}>
+              {step >= steps.length ? t("scriptDone") : t("nextStep")}
+            </button>
+          </div>
         </section>
       )}
 
@@ -385,13 +405,37 @@ function Dashboard({ data, act, ask, remove }: { data: AdminState; act: Act; ask
         />
       )}
 
-      <RemovalLog data={data} />
       <section className="panel" aria-label={t("players")}>
         <h2 className="mb-2 font-bold">
           {t("players")} {data.kickedCount > 0 && <span className="text-sm font-normal text-muted">({t("kickedCount", { count: data.kickedCount })})</span>}
         </h2>
+        {data.players.length > 8 && (
+          <div className="mb-3 space-y-2">
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("filterPlayers")}
+              aria-label={t("filterPlayers")}
+              className="field"
+            />
+            <div className="flex gap-2" role="group" aria-label={t("players")}>
+              {(["all", "alive", "dead"] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={tab === k}
+                  onClick={() => setTab(k)}
+                  className={`btn min-h-11 flex-1 px-2 text-sm ${tab === k ? "btn-gold" : "btn-ghost"}`}
+                >
+                  {k === "all" ? t("filterAll") : tc(k)}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <ul className="space-y-2">
-          {rows.map((p) => {
+          {filtered.map((p) => {
             const mafia = p.role?.team === "mafia";
             return (
               <li
@@ -441,6 +485,8 @@ function Dashboard({ data, act, ask, remove }: { data: AdminState; act: Act; ask
           })}
         </ul>
       </section>
+
+      <RemovalLog data={data} />
 
       {winner && (
         <button type="button" className="btn btn-ghost w-full" onClick={copySummary}>
