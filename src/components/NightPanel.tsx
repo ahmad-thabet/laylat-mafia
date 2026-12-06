@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { roleName, type AdminState, type NightSlotName } from "@/lib/types";
 
@@ -66,6 +67,7 @@ export function NightPanel({ data, act, ask }: { data: AdminState; act: Act; ask
   const t = useTranslations("dash");
   const locale = useLocale();
   const night = data.night;
+  const [open, setOpen] = useState(true);
   if (!night) return null;
   const alive = data.players.filter((p) => p.alive);
   const inGroup = (g: string[]) => night.slots.filter((s) => g.includes(s.roleKey) || (g.includes("mafia") && (s.slot === "kill" || s.slot === "silence")));
@@ -84,7 +86,14 @@ export function NightPanel({ data, act, ask }: { data: AdminState; act: Act; ask
 
   return (
     <section className="panel space-y-3" aria-label={t("night")} data-testid="night-log">
-      <h2 className="font-bold">{t("night")} {night.number}</h2>
+      <h2 className="font-bold">
+        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex min-h-12 w-full items-center justify-between gap-2 text-start font-bold">
+          <span>{t("night")} {night.number}</span>
+          <span aria-hidden className="text-muted">{open ? "▾" : "▸"}</span>
+        </button>
+      </h2>
+      {open && (
+        <>
       {night.state === "open" &&
         data.wakeGroups.map((g) => {
           const slots = inGroup(g);
@@ -148,6 +157,8 @@ export function NightPanel({ data, act, ask }: { data: AdminState; act: Act; ask
             <p className="text-xs text-muted">{t("revealed")}</p>
           )}
         </div>
+      )}
+        </>
       )}
     </section>
   );
