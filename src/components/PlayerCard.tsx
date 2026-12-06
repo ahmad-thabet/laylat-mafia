@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { roleDesc, roleName, type RoleCard } from "@/lib/types";
+import { readableOn } from "@/lib/contrast";
 import { vibrate } from "@/lib/client";
 
 const AUTO_HIDE_MS = 10_000;
@@ -38,6 +39,9 @@ export function PlayerCard({ role, alive, dealKey }: { role: RoleCard; alive: bo
     });
   }, []);
 
+  // Role text sits on the cream card face; darken brand colors that fail WCAG 4.5:1 there.
+  const textColor = readableOn(role.color, "#fffdf6");
+
   return (
     <div className="mx-auto w-full max-w-[19rem]">
       <button
@@ -58,14 +62,14 @@ export function PlayerCard({ role, alive, dealKey }: { role: RoleCard; alive: bo
             style={{ background: `linear-gradient(160deg, #fffdf6, #efe6cf)`, border: `4px solid ${role.color}`, color: "#1a1a1a" }}
             aria-hidden={!revealed}
           >
-            <span className="self-start text-sm font-bold uppercase tracking-wide" style={{ color: role.color }}>
+            <span className="self-start text-sm font-bold uppercase tracking-wide" style={{ color: textColor }}>
               {t("yourRole")}
             </span>
             <span className="text-8xl" aria-hidden>
               {role.emoji}
             </span>
             <div>
-              <h2 className="text-3xl font-black" style={{ color: role.color }}>
+              <h2 className="text-3xl font-black" style={{ color: textColor }}>
                 {roleName(role, locale)}
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-neutral-800">{roleDesc(role, locale)}</p>

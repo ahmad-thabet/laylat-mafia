@@ -153,3 +153,5 @@ MIT
 - v0.18.5: security hardening: the admin session cookie can be signed with a dedicated `ADMIN_SESSION_SECRET` instead of the admin password.
 
 - v0.18.6: Dependabot is limited to one open pull request at a time.
+
+- v0.19.0: accessibility and touch: WCAG-checked theme contrast in dark and light, role-card text auto-darkened to stay readable, labeled controls, a focus-trapped confirmation dialog, eliminated players marked in text on the TV screen, 44px+ touch targets, and full prefers-reduced-motion support.
