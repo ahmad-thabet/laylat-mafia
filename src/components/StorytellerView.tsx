@@ -261,6 +261,7 @@ function Dashboard({ data, act, ask, remove }: { data: AdminState; act: Act; ask
   const [menu, setMenu] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [pick, setPick] = useState<null | { kind: "sniper" | "silence" | "bomber"; bomberId?: string }>(null);
+  const [scriptOpen, setScriptOpen] = useState(true);
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<"all" | "alive" | "dead">("all");
 
@@ -365,7 +366,12 @@ function Dashboard({ data, act, ask, remove }: { data: AdminState; act: Act; ask
       {!winner && steps.length > 0 && (
         <section className="panel" aria-label={t("script")}>
           <div className="mb-2 flex items-center justify-between gap-2">
-            <h2 className="font-bold">{t("script")}</h2>
+            <h2 className="font-bold">
+              <button type="button" aria-expanded={scriptOpen} onClick={() => setScriptOpen((o) => !o)} className="flex min-h-12 items-center gap-2 text-start font-bold">
+                <span>{t("script")}</span>
+                <span aria-hidden className="text-muted">{scriptOpen ? "▾" : "▸"}</span>
+              </button>
+            </h2>
             <div className="flex items-center gap-3">
               <p className="text-sm text-muted" aria-live="polite">
                 {t("stepOf", { step: Math.min(step + 1, steps.length), total: steps.length })}
@@ -375,6 +381,7 @@ function Dashboard({ data, act, ask, remove }: { data: AdminState; act: Act; ask
               </button>
             </div>
           </div>
+          {scriptOpen && (
           <ol className="space-y-1.5">
             {steps.map((s, i) => (
               <li
@@ -386,6 +393,7 @@ function Dashboard({ data, act, ask, remove }: { data: AdminState; act: Act; ask
               </li>
             ))}
           </ol>
+          )}
           <div className="sticky bottom-20 z-20 mt-3">
             <button type="button" className="btn btn-gold w-full" disabled={step >= steps.length} onClick={() => setStep((s) => s + 1)}>
               {step >= steps.length ? t("scriptDone") : t("nextStep")}

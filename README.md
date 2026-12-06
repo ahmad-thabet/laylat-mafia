@@ -159,3 +159,5 @@ MIT
 - v0.20.0: storyteller screen navigation: the players list sits right after the script with name search and alive/eliminated filters, the script stepper shows step progress with a pinned Next-step button, the removal log and lobby QR code collapse into summaries, and Start Round stays pinned in thumb reach.
 
 - v0.21.0: optional player voting: the storyteller switches it on per game (off by default), alive players vote from their own phones and can change their vote until voting closes, the storyteller sees who voted for whom and eliminates the leader with one tap. Ties eliminate nobody, and abstaining is a per-game option.
+
+- v0.22.0: the storyteller's night log and script now collapse, and the switch to day or night stays visible when the script is collapsed.
