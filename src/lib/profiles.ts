@@ -222,6 +222,11 @@ const COOKIE = "mafia_admin";
 const TTL_MS = 12 * 3600 * 1000;
 
 const adminSecret = () => process.env.ADMIN_PASSWORD || null;
+// v0.18.5: the cookie is signed with a dedicated secret when one is configured,
+// so the HMAC key is no longer the login password itself. Falls back to the
+// password while ADMIN_SESSION_SECRET is unset. Setting it invalidates active
+// admin sessions (they sign in again).
+const sessionSecret = () => process.env.ADMIN_SESSION_SECRET || process.env.ADMIN_PASSWORD || null;
 const sign = (exp: number, secret: string) => createHmac("sha256", secret).update(`admin:v1:${exp}`).digest("hex");
 
 export function adminEnabled() {
@@ -236,7 +241,7 @@ export async function adminLogin(req: Request, password: string) {
   const b = createHash("sha256").update(secret).digest();
   if (!timingSafeEqual(a, b)) throw new ApiError(401, "BAD_PASSWORD", "Wrong password");
   const exp = Date.now() + TTL_MS;
-  return `${exp}.${sign(exp, secret)}`;
+  return `${exp}.${sign(exp, sessionSecret()!)}`;
 }
 
 export function adminCookieName() {
@@ -245,7 +250,7 @@ export function adminCookieName() {
 export const adminCookieMaxAge = TTL_MS / 1000;
 
 export function requireAdmin(req: Request) {
-  const secret = adminSecret();
+  const secret = sessionSecret();
   if (!secret) throw new ApiError(503, "ADMIN_DISABLED", "The admin panel is not configured");
   const raw = /(?:^|;\s*)mafia_admin=([^;]+)/.exec(req.headers.get("cookie") ?? "")?.[1];
   const [expStr, sig] = (raw ?? "").split(".");
