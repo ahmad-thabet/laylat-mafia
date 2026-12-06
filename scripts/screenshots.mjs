@@ -1,8 +1,12 @@
 // Regenerates docs/screenshots/*.png at 375px in English and Arabic.
-// Usage: start the app (DATABASE_URL=pglite:memory pnpm start -p 3100), then
+// Usage: start the app (DATABASE_URL=pglite:memory ADMIN_PASSWORD=demo-pass pnpm start -p 3100), then
+//   ADMIN_PASSWORD=demo-pass \
 //   node scripts/screenshots.mjs http://localhost:3100
 import { chromium, devices } from "@playwright/test";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
+
+const m = JSON.parse(readFileSync("src/messages/en.json", "utf8"));
+const msgs = { en: m, ar: JSON.parse(readFileSync("src/messages/ar.json", "utf8")) };
 
 const base = process.argv[2] ?? "http://localhost:3100";
 const out = "docs/screenshots";
@@ -28,12 +32,13 @@ for (const n of ["Layla", "Omar", "Sara", "Yousef", "Huda", "Karim", "Nour"]) {
 }
 await host.waitForTimeout(3500);
 
-const shot = async (page, name, loc, theme = "dark") => {
+const shot = async (page, name, loc, theme = "dark", prep) => {
   const path = page.url().replace(/\/(en|ar)(\/|$)/, `/${loc}$2`);
   if (path !== page.url()) await page.goto(path);
   await page.evaluate((t) => localStorage.setItem("mafia:theme", t), theme);
   await page.reload();
   await page.waitForTimeout(1200);
+  if (prep) await prep(page, loc);
   await page.screenshot({ path: `${out}/${name}-${loc}-${theme}.png` });
 };
 
@@ -45,13 +50,15 @@ await shot(anon, "home", "ar", "light");
 
 for (const loc of ["en", "ar"]) await shot(host, "lobby", loc);
 await host.goto(`${base}/en/g/${code}`);
-await host.getByRole("button", { name: "Roles and deck" }).click();
-await host.getByRole("button", { name: "Suggest deck" }).click();
-for (const e of ["💣", "🎯", "🤐"]) await host.locator("li", { hasText: e }).getByRole("button", { name: "More" }).click();
-await host.getByRole("button", { name: "Save roles" }).click();
-await host.waitForTimeout(500);
+await host.getByRole("button", { name: m.lobby.manageRoles }).click();
+await host.getByRole("button", { name: m.roles.suggest }).click();
+// Sections are collapsed by default: open the Mafia and Special cards sections.
+await host.getByRole("button", { name: new RegExp(m.roles.sectionMafia) }).click();
+await host.getByRole("button", { name: new RegExp(m.roles.sectionSpecial) }).click();
+await host.getByRole("button", { name: m.roles.save }).click();
+await host.waitForTimeout(600);
 await host.screenshot({ path: `${out}/roles-en-dark.png` });
-await host.getByRole("button", { name: "Close" }).click();
+await host.getByRole("button", { name: m.common.close }).click();
 await host.getByRole("button", { name: "Start round" }).click();
 await host.waitForTimeout(2000);
 for (const loc of ["en", "ar"]) await shot(host, "storyteller", loc);
@@ -77,22 +84,31 @@ await host.evaluate(async (c) => {
     await fetch(`/api/games/${c}/admin/alive`, { method: "POST", headers: h, body: JSON.stringify({ playerId: p.id, alive: false }) });
   }
 }, code);
-await host.waitForTimeout(1000);
+await host.waitForTimeout(2500);
 const me = players[1];
+await me.addInitScript(() => { try { localStorage.setItem("mafia:theme", "dark"); } catch {} });
 await me.goto(`${base}/en/profile`);
 await me.waitForTimeout(1000);
 const ok = me.getByRole("button", { name: "I saved it" });
 if (await ok.count()) await me.screenshot({ path: `${out}/profile-recovery-en-dark.png` });
 if (await ok.count()) await ok.click();
 await me.waitForTimeout(500);
-for (const loc of ["en", "ar"]) await shot(me, "profile", loc);
+// The avatar picker fills the top of the profile page: scroll to the stats below it.
+const showStats = async (page, loc) => {
+  await page.getByRole("heading", { name: msgs[loc].profile.byTeam }).scrollIntoViewIfNeeded({ timeout: 8000 }).catch(async () => { console.log("no stats on", page.url(), (await page.locator("h2").allInnerTexts()).join("|")); });
+  await page.evaluate(() => window.scrollBy(0, -280));
+  await page.waitForTimeout(300);
+};
+for (const loc of ["en", "ar"]) await shot(me, "profile", loc, "dark", showStats);
 if (process.env.ADMIN_PASSWORD) {
-  const admin = await (await browser.newContext(ctxOpts)).newPage();
+  const adminCtx = await browser.newContext(ctxOpts);
+  const login = await adminCtx.request.post(`${base}/api/owner/login`, { data: { password: process.env.ADMIN_PASSWORD } });
+  if (!login.ok()) throw new Error(`admin login failed: ${login.status()}`);
+  const admin = await adminCtx.newPage();
+  await admin.addInitScript(() => { try { localStorage.setItem("mafia:theme", "dark"); } catch {} });
   await admin.goto(`${base}/en/admin`);
-  await admin.getByLabel("Admin password").fill(process.env.ADMIN_PASSWORD);
-  await admin.getByRole("button", { name: "Sign in" }).click();
-  await admin.getByRole("heading", { name: "Players" }).waitFor();
-  await admin.waitForTimeout(800);
+  await admin.getByRole("main").waitFor();
+  await admin.waitForTimeout(1500);
   await admin.screenshot({ path: `${out}/admin-en-dark.png` });
 }
 await browser.close();
