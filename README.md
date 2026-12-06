@@ -45,6 +45,11 @@ Regenerate them with `node scripts/screenshots.mjs http://localhost:3100` while 
 - Storyteller creates a game, players join by QR code or 4-character code and see a secret role card.
 - Night order and log (v0.11): a wake-order editor with groups (roles in one group wake together), one log entry per acting player, then **Commit**. The engine resolves the night and only the Storyteller sees the result. Undo until the result is shown.
 - **TV screen** (v0.12): a public page for a TV, with its own 6-character screen code. It shows the alive players, a full-screen night result after you press **Show result**, and at the end the winner with every role. See "TV screen" below.
+- Player voting (v0.21): an optional add-on the Storyteller switches on per game (off by default, also switchable mid-game). Alive players vote from their phones and can change their vote until voting closes; they see counts only. The Storyteller sees who voted for whom and eliminates the leader with one tap. A tie eliminates nobody. Abstaining is a separate per-game switch.
+- Storyteller screen (v0.20, v0.22): players list right after the script with name search and All / Alive / Eliminated filters (over 8 players), step progress with a pinned Next step button, and collapsible night log, script, removal log and lobby QR. The day / night button stays visible when the script is folded.
+- What's new page (v0.23): short, expandable release notes in Arabic and English, linked from the home page.
+- Verified members (v0.18) and security hardening (v0.18.2 to v0.18.6: strict CSP and headers, safe CSV export, rate-limited code probing, pinned CI actions).
+- Accessibility (v0.19): WCAG AA contrast checks, labelled controls, focus-trapped dialog, 44px touch targets, reduced motion.
 - Profile emoji (v0.14): pick from about 100 curated emoji in four groups or type any single emoji (skin tones, flags and family sequences count as one). Invalid input shows an inline error; the API answers `INVALID_EMOJI`. Old profiles are never changed.
 - Remove a player (v0.14): the Storyteller picks a reason (cheating, revealed own card, revealed another player's identity, talking or signaling at night, peeking, leaving or disconnecting, disruptive, or other with a note) and confirms. The player is out like any removal (win check and duty succession run), the removal is listed on the Storyteller screen with round and time, and the owner admin shows counts by reason. A removal is not part of a night commit, so Undo does not bring the player back. Removals are deleted with their game.
 - Report builder (v0.17): admin Reports section with three steps (subject: players, games or a date range up to 366 days; sections and metrics; preview). `POST /api/owner/reports/run` validates the spec strictly (unknown section or metric is a 400; limits 20 players, 50 games, 366 days; a 10-second budget answers `NARROW_SELECTION`). Specs can be saved as templates (`/api/owner/reports/templates`, spec only, never results; migration 0008 adds one table, rollback is dropping it). CSV download is UTF-8 with a BOM so Arabic opens in Excel; the print stylesheet prints only the report and works in both directions. No server-side PDF.
@@ -134,30 +139,24 @@ Open **TV screen** on the Storyteller phone. It shows a 6-character screen code 
 - `pnpm test`: full game scenarios over the API (three rounds, both wins, kicks, restart, ending a game from the lobby), code generation, deck suggestion, dealing and shuffle distribution, win check cases, token hashing, and API tests covering the full lifecycle, duplicate names, 304s, kicks, custom roles, the cron route and the `/me` secrecy rule.
 - `pnpm test:e2e`: Playwright at 375px. Create, three players join, deal, reveal, mark the Mafia dead, win on every screen, new round. Plus checks that Arabic opens by default, the language choice is remembered, and a game can be ended from the lobby. Needs `npx playwright install chromium` once.
 
+## Release notes
+
+The app has a **What's new** page (`/en/releases`, `/ar/releases`, linked from the home page) with a short note for every release from v0.13.0. The newest is open, the others are collapsed. The text lives in `src/messages/*.json` under `releases`; add an entry there with each version (a test keeps English, Arabic and `package.json` in step). Full notes for every version are on the [Releases page](https://github.com/ahmad-thabet/laylat-mafia/releases).
+
+- v0.17.0: help steps are collapsible and numbered once, a TV screen button on the home page, and the theme now persists when switching language.
+- v0.18.0: admins can verify members (a small verified sign shows next to their name); a signed-in creator's storyteller name comes from their profile.
+- v0.18.1: mafia duties always keep a living holder: when the Boss or Silent mafia is out the duty passes to a plain mafia, then a special mafia, then the other of Boss and Silent mafia.
+- v0.18.2: security fixes: no known dependency vulnerabilities, CSV exports are safe against spreadsheet formula injection, the site sends strict security headers, and probing game codes is rate limited.
+- v0.18.3: security hardening: CI runs with a read-only token.
+- v0.18.4: security hardening: CI actions are pinned to exact commits and kept updated by Dependabot.
+- v0.18.5: security hardening: the admin session cookie can be signed with a dedicated `ADMIN_SESSION_SECRET` instead of the admin password.
+- v0.18.6: Dependabot is limited to one open pull request at a time.
+- v0.19.0: accessibility and touch: WCAG-checked theme contrast in dark and light, role-card text auto-darkened to stay readable, labeled controls, a focus-trapped confirmation dialog, eliminated players marked in text on the TV screen, 44px+ touch targets, and full prefers-reduced-motion support.
+- v0.20.0: storyteller screen navigation: the players list sits right after the script with name search and alive/eliminated filters, the script stepper shows step progress with a pinned Next-step button, the removal log and lobby QR code collapse into summaries, and Start Round stays pinned in thumb reach.
+- v0.21.0: optional player voting: the storyteller switches it on per game (off by default), alive players vote from their own phones and can change their vote until voting closes, the storyteller sees who voted for whom and eliminates the leader with one tap. Ties eliminate nobody, and abstaining is a per-game option.
+- v0.22.0: the storyteller's night log and script now collapse, and the switch to day or night stays visible when the script is collapsed.
+- v0.23.0: a What's new page on the home page with short, expandable release notes (latest open) in Arabic and English, an updated user guide (voting, collapsible night log and script, player search) and a refreshed README.
+
 ## License
 
 MIT
-
-- v0.17.0: help steps are collapsible and numbered once, a TV screen button on the home page, and the theme now persists when switching language.
-
-- v0.18.0: admins can verify members (a small verified sign shows next to their name); a signed-in creator's storyteller name comes from their profile.
-
-- v0.18.1: mafia duties always keep a living holder: when the Boss or Silent mafia is out the duty passes to a plain mafia, then a special mafia, then the other of Boss and Silent mafia.
-
-- v0.18.2: security fixes: no known dependency vulnerabilities, CSV exports are safe against spreadsheet formula injection, the site sends strict security headers, and probing game codes is rate limited.
-
-- v0.18.3: security hardening: CI runs with a read-only token.
-
-- v0.18.4: security hardening: CI actions are pinned to exact commits and kept updated by Dependabot.
-
-- v0.18.5: security hardening: the admin session cookie can be signed with a dedicated `ADMIN_SESSION_SECRET` instead of the admin password.
-
-- v0.18.6: Dependabot is limited to one open pull request at a time.
-
-- v0.19.0: accessibility and touch: WCAG-checked theme contrast in dark and light, role-card text auto-darkened to stay readable, labeled controls, a focus-trapped confirmation dialog, eliminated players marked in text on the TV screen, 44px+ touch targets, and full prefers-reduced-motion support.
-
-- v0.20.0: storyteller screen navigation: the players list sits right after the script with name search and alive/eliminated filters, the script stepper shows step progress with a pinned Next-step button, the removal log and lobby QR code collapse into summaries, and Start Round stays pinned in thumb reach.
-
-- v0.21.0: optional player voting: the storyteller switches it on per game (off by default), alive players vote from their own phones and can change their vote until voting closes, the storyteller sees who voted for whom and eliminates the leader with one tap. Ties eliminate nobody, and abstaining is a per-game option.
-
-- v0.22.0: the storyteller's night log and script now collapse, and the switch to day or night stays visible when the script is collapsed.

@@ -63,7 +63,8 @@
     "help": "📖 User guide",
     "hi": "Hi, {name}",
     "signInOrPick": "Sign in or pick a profile",
-    "tvScreen": "📺 TV screen"
+    "tvScreen": "📺 TV screen",
+    "whatsNew": "📰 What's new"
   },
   "create": {
     "title": "Create a game",
@@ -504,7 +505,7 @@
       },
       {
         "title": "2. The Storyteller creates the game",
-        "text": "Type your name and press Create game. A lobby opens with the game code and a QR code.",
+        "text": "Type your name and press Create game. A lobby opens with the game code and a QR code. Voting is an optional add-on (off by default): switch it on in the lobby, or later during the game.",
         "points": [
           "The 4-character game code.",
           "Players scan the QR code or type the code on the home page.",
@@ -535,7 +536,7 @@
       },
       {
         "title": "5. The Storyteller dashboard",
-        "text": "After the start the Storyteller sees everyone's role and runs the round.",
+        "text": "After the start the Storyteller sees everyone's role and runs the round. Tap the night log or script title to fold or unfold it. The day / night and Next step buttons stay visible. With more than 8 players a name search and All / Alive / Eliminated filters appear. If voting is on, start and close it here, see who voted for whom, and eliminate the leader with one tap. A tie eliminates nobody.",
         "points": [
           "The night log: one card per wake group, in order. Pick a target for each acting player, or Skip.",
           "The script: read it aloud step by step and press Next step.",
@@ -547,7 +548,7 @@
       },
       {
         "title": "6. The player card",
-        "text": "Each player sees their secret card on their own phone only.",
+        "text": "Each player sees their secret card on their own phone only. If voting is on, a voting card lists the alive players. Tap one to vote and change it until the Storyteller closes voting. You see counts only, never who voted for whom.",
         "points": [
           "Tap the card to reveal your role. It hides again after a few seconds.",
           "An Alive or Eliminated badge shows at the top.",
@@ -737,5 +738,162 @@
     "tie": "Tie: nobody is eliminated automatically. You can still eliminate someone below.",
     "eliminate": "Eliminate {name}",
     "settings": "Voting settings"
+  },
+  "releases": {
+    "title": "What's new",
+    "intro": "Short notes for each release. The latest is open.",
+    "back": "Home",
+    "link": "📰 What's new",
+    "githubNote": "Full notes on GitHub",
+    "items": [
+      {
+        "version": "0.23.0",
+        "date": "6 Dec 2026",
+        "title": "What's new page",
+        "summary": "A new What's new page lists every release in short, plain words, linked from the home page.",
+        "points": [
+          "The user guide now covers voting, the collapsible night log and script, and player search."
+        ]
+      },
+      {
+        "version": "0.22.0",
+        "date": "6 Dec 2026",
+        "title": "Collapsible night log and script",
+        "summary": "The Storyteller can fold the night log and the script to save space.",
+        "points": [
+          "The day / night button and Next step stay visible when folded."
+        ]
+      },
+      {
+        "version": "0.21.0",
+        "date": "6 Dec 2026",
+        "title": "Player voting",
+        "summary": "An optional add-on the Storyteller turns on per game. Off by default.",
+        "points": [
+          "Alive players vote from their phones and can change their vote until voting closes. They see counts only.",
+          "The Storyteller sees who voted for whom and can eliminate the leader with one tap. A tie eliminates nobody."
+        ]
+      },
+      {
+        "version": "0.20.0",
+        "date": "6 Dec 2026",
+        "title": "Easier Storyteller screen",
+        "summary": "Built for long player lists on a phone.",
+        "points": [
+          "Players list right after the script, with name search and All / Alive / Eliminated filters.",
+          "Step progress with a pinned Next step button. The lobby QR code folds away and Start Round stays in reach."
+        ]
+      },
+      {
+        "version": "0.19.0",
+        "date": "6 Dec 2026",
+        "title": "Accessibility and touch",
+        "summary": "Easier to read and tap.",
+        "points": [
+          "Checked text contrast in dark and light themes, labelled buttons, larger touch targets, and less motion when the phone asks for it."
+        ]
+      },
+      {
+        "version": "0.18.6",
+        "date": "6 Dec 2026",
+        "title": "Maintenance",
+        "summary": "Automatic dependency updates are limited to one at a time. No change for players.",
+        "points": []
+      },
+      {
+        "version": "0.18.5",
+        "date": "6 Dec 2026",
+        "title": "Security: admin sign-in",
+        "summary": "The admin session cookie can be signed with its own secret.",
+        "points": []
+      },
+      {
+        "version": "0.18.4",
+        "date": "6 Dec 2026",
+        "title": "Security: build pipeline",
+        "summary": "Build steps are pinned to exact versions. No change for players.",
+        "points": []
+      },
+      {
+        "version": "0.18.3",
+        "date": "5 Dec 2026",
+        "title": "Security: build permissions",
+        "summary": "Automated checks run with read-only access.",
+        "points": []
+      },
+      {
+        "version": "0.18.2",
+        "date": "5 Dec 2026",
+        "title": "Security fixes",
+        "summary": "A batch of fixes from a security review.",
+        "points": [
+          "No known vulnerable libraries, safer CSV exports, strict security headers, and limits on guessing game codes."
+        ]
+      },
+      {
+        "version": "0.18.1",
+        "date": "5 Dec 2026",
+        "title": "Mafia duties never get lost",
+        "summary": "When the Boss or the Silent mafia is out, the killing or silencing passes to a living mafia member.",
+        "points": []
+      },
+      {
+        "version": "0.18.0",
+        "date": "5 Dec 2026",
+        "title": "Verified members",
+        "summary": "Admins can verify members, and a small verified sign shows next to their name.",
+        "points": [
+          "A signed-in creator's Storyteller name comes from their profile."
+        ]
+      },
+      {
+        "version": "0.17.0",
+        "date": "5 Dec 2026",
+        "title": "Report builder and small fixes",
+        "summary": "Admins can build, save and export their own reports.",
+        "points": [
+          "CSV download and print layout. User guide steps are collapsible and numbered.",
+          "A TV screen button on the home page, and the theme stays when you switch language."
+        ]
+      },
+      {
+        "version": "0.16.0",
+        "date": "5 Dec 2026",
+        "title": "Admin reports",
+        "summary": "Reports for each player and each game.",
+        "points": [
+          "Player: games, win rate, results by team and role, survival. Game: roles, night timeline, outcome, players."
+        ]
+      },
+      {
+        "version": "0.15.0",
+        "date": "5 Dec 2026",
+        "title": "New admin panel",
+        "summary": "The admin is now a real panel with a side menu.",
+        "points": [
+          "Search and filters, tables that turn into cards on phones, and a side panel for profiles.",
+          "Better Arabic layout: Latin digits and no sideways scrolling."
+        ]
+      },
+      {
+        "version": "0.14.0",
+        "date": "5 Dec 2026",
+        "title": "Emoji picker and removing players",
+        "summary": "Pick a profile emoji from about 100, or type any single emoji.",
+        "points": [
+          "The Storyteller can remove a player for breaking a rule, with a reason and a confirmation. The removal is logged."
+        ]
+      },
+      {
+        "version": "0.13.0",
+        "date": "5 Dec 2026",
+        "title": "Roles screen and home profile chip",
+        "summary": "Mafia, Special cards and Citizens are collapsible sections with a deck summary on top.",
+        "points": [
+          "Special cards are toggle chips, and the rules have their own block.",
+          "The home page shows \"Hi, name\" with a menu for your profile and sign out."
+        ]
+      }
+    ]
   }
 }

@@ -66,6 +66,7 @@ export function CollapsibleSection({
   summary,
   badge,
   open,
+  defaultOpen = false,
   onToggle,
   children,
 }: {
@@ -74,10 +75,11 @@ export function CollapsibleSection({
   summary?: string;
   badge?: React.ReactNode;
   open?: boolean;
+  defaultOpen?: boolean;
   onToggle?: (open: boolean) => void;
   children: React.ReactNode;
 }) {
-  const [internal, setInternal] = useState(false); // collapsed by default
+  const [internal, setInternal] = useState(defaultOpen); // collapsed by default
   const isOpen = open ?? internal;
   const toggle = () => {
     const next = !isOpen;
