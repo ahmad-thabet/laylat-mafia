@@ -51,6 +51,20 @@ export interface NightState {
   };
 }
 
+export interface VotingState {
+  enabled: boolean;
+  abstain: boolean;
+  open: boolean;
+  active: boolean;
+  eligible: number;
+  voted: number;
+  abstained: number;
+  tally: { id: string; name: string; count: number; voters?: string[] }[];
+  missing?: string[];
+  leaders: string[];
+  tie: boolean;
+}
+
 export interface AdminState {
   version: number;
   game: {
@@ -67,6 +81,7 @@ export interface AdminState {
   removals: { id: string; playerName: string; round: number; reason: string; note: string | null; at: string }[];
   setup: import("./game-logic").Setup;
   screenCode: string | null;
+  voting: VotingState;
   wakeOrder: string[][];
   wakeGroups: string[][];
   night: NightState | null;
@@ -97,6 +112,8 @@ export interface MeState {
   silenced?: boolean;
   duty?: "kill" | "silence" | "both" | null;
   shotsLeft?: number;
+  /** v0.21: present only while the game has voting turned on. `myVote`: undefined = not voted, null = abstained. */
+  voting?: VotingState & { myVote?: string | null; canVote: boolean };
 }
 
 export const roleName = (r: { nameEn: string; nameAr: string }, locale: string) => (locale === "ar" ? r.nameAr : r.nameEn);
