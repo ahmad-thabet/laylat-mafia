@@ -38,7 +38,7 @@ import { bearer, generateToken, hashToken, verifyToken } from "./tokens";
 import { rateLimit } from "./rate-limit";
 import { clearRoundLog, logRound, profileSnapshotForJoin, verifiedPlayerIds } from "./profiles";
 
-const { removals, games, players, roles, rounds, assignments, nightRounds, nightActions } = schema;
+const { removals, games, players, roles, rounds, assignments, nightRounds, nightActions, votes } = schema;
 
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Game = typeof games.$inferSelect;
@@ -291,6 +291,13 @@ export async function playerState(game: Game, player: Player, db: Db) {
       }
     }
   }
+  if (game.votingEnabled && game.status === "playing") {
+    const view = await votingView(db, game, false);
+    const [mine] = view.active
+      ? await db.select().from(votes).where(and(eq(votes.gameId, game.id), eq(votes.session, game.votingSession), eq(votes.voterPlayerId, player.id))).limit(1)
+      : [];
+    out.voting = { ...view, myVote: mine ? mine.targetPlayerId : undefined, canVote: view.open && out.alive === true };
+  }
   return out as typeof base & { alive: boolean; players: { id: string; name: string; verified: boolean }[]; lastWinner?: Winner | null; role?: ReturnType<typeof publicRole>; silenced?: boolean; shotsLeft?: number };
 }
 
@@ -357,6 +364,7 @@ export async function adminState(game: Game, db: Db) {
     removals: removalRows.map((r) => ({ id: r.id, playerName: r.playerName, round: r.roundNumber, reason: r.reason, note: r.note, at: r.createdAt.toISOString() })),
     setup: game.setup,
     screenCode: game.screenCode,
+    voting: await votingView(db, game, true),
     night,
     ...wake,
     roles: roleRows.map((r) => ({
@@ -899,6 +907,144 @@ const nightActions_ = {
       await tx.update(nightRounds).set({ state: "open", committedAt: null, result: null, undo: null }).where(eq(nightRounds.id, night.id));
     }),
 };
+
+
+// ---------- v0.21: player voting add-on ----------
+
+export type VotingView = {
+  enabled: boolean;
+  abstain: boolean;
+  /** Voting is open right now (this round, game running). */
+  open: boolean;
+  /** A voting session exists for the current round, so counts are shown (open or closed). */
+  active: boolean;
+  eligible: number;
+  voted: number;
+  abstained: number;
+  tally: { id: string; name: string; count: number; voters?: string[] }[];
+  missing?: string[];
+  leaders: string[];
+  tie: boolean;
+};
+
+/** Counts only votes from alive voters for alive targets. Names are for the storyteller only. */
+async function votingView(db: Db | Tx, game: Game, withNames: boolean): Promise<VotingView> {
+  const empty: VotingView = {
+    enabled: game.votingEnabled,
+    abstain: game.votingAbstain,
+    open: false,
+    active: false,
+    eligible: 0,
+    voted: 0,
+    abstained: 0,
+    tally: [],
+    leaders: [],
+    tie: false,
+  };
+  if (!game.votingEnabled || game.status !== "playing") return empty;
+  const rd = await currentRound(db, game);
+  if (!rd) return empty;
+  const active = game.votingSession > 0 && game.votingRound === game.currentRound;
+  const rows = await db
+    .select({ p: players, alive: assignments.alive })
+    .from(assignments)
+    .innerJoin(players, eq(players.id, assignments.playerId))
+    .where(and(eq(assignments.roundId, rd.id), eq(players.gameId, game.id), eq(players.status, "active")));
+  const alive = rows.filter((r) => r.alive).map((r) => r.p);
+  const open = game.votingOpen && active;
+  if (!active) return { ...empty, open: false, eligible: alive.length };
+  const cast = await db.select().from(votes).where(and(eq(votes.gameId, game.id), eq(votes.session, game.votingSession)));
+  const aliveIds = new Set(alive.map((p) => p.id));
+  const valid = cast.filter((v) => aliveIds.has(v.voterPlayerId) && (v.targetPlayerId === null || aliveIds.has(v.targetPlayerId)));
+  const nameOf = new Map(alive.map((p) => [p.id, p.name]));
+  const tally = alive.map((p) => {
+    const mine = valid.filter((v) => v.targetPlayerId === p.id);
+    return { id: p.id, name: p.name, count: mine.length, ...(withNames ? { voters: mine.map((v) => nameOf.get(v.voterPlayerId) ?? "") } : {}) };
+  });
+  tally.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  const top = tally[0]?.count ?? 0;
+  const leaders = top > 0 ? tally.filter((t) => t.count === top).map((t) => t.id) : [];
+  const votedIds = new Set(valid.map((v) => v.voterPlayerId));
+  return {
+    enabled: true,
+    abstain: game.votingAbstain,
+    open,
+    active: true,
+    eligible: alive.length,
+    voted: votedIds.size,
+    abstained: valid.filter((v) => v.targetPlayerId === null).length,
+    tally,
+    ...(withNames ? { missing: alive.filter((p) => !votedIds.has(p.id)).map((p) => p.name) } : {}),
+    leaders,
+    tie: leaders.length > 1,
+  };
+}
+
+export const votingSettingsSchema = z.object({ enabled: z.boolean().optional(), abstain: z.boolean().optional() });
+export const castVoteSchema = z.object({ targetId: z.string().uuid().nullable() });
+
+export const votingAdmin = {
+  settings: (req: Request, code: string, input: z.infer<typeof votingSettingsSchema>) =>
+    mutate(req, code, async (tx, g) => {
+      if (g.status === "ended") throw new ApiError(409, "GAME_ENDED", "This game has ended");
+      const set: Partial<typeof games.$inferInsert> = {};
+      if (input.enabled !== undefined) {
+        set.votingEnabled = input.enabled;
+        if (!input.enabled) set.votingOpen = false;
+      }
+      if (input.abstain !== undefined) set.votingAbstain = input.abstain;
+      if (Object.keys(set).length) await tx.update(games).set(set).where(eq(games.id, g.id));
+    }),
+  open: (req: Request, code: string) =>
+    mutate(req, code, async (tx, g) => {
+      if (!g.votingEnabled) throw new ApiError(409, "VOTING_OFF", "Voting is turned off for this game");
+      if (g.status !== "playing") throw new ApiError(409, "NO_ACTIVE_ROUND", "No round is running");
+      if (g.votingOpen && g.votingRound === g.currentRound) return;
+      await tx
+        .update(games)
+        .set({ votingOpen: true, votingSession: sql`${games.votingSession} + 1`, votingRound: g.currentRound })
+        .where(eq(games.id, g.id));
+    }),
+  close: (req: Request, code: string) =>
+    mutate(req, code, async (tx, g) => {
+      await tx.update(games).set({ votingOpen: false }).where(eq(games.id, g.id));
+    }),
+};
+
+export async function castVote(req: Request, rawCode: string, input: z.infer<typeof castVoteSchema>) {
+  await rateLimit(req, "vote", 300);
+  const { db, game, player } = await authPlayer(req, rawCode);
+  return db.transaction(async (tx) => {
+    const [g] = await tx.select().from(games).where(eq(games.id, game.id)).limit(1);
+    if (!g.votingEnabled || g.status !== "playing" || !g.votingOpen || g.votingRound !== g.currentRound) {
+      throw new ApiError(409, "VOTING_CLOSED", "Voting is not open");
+    }
+    if (player.status !== "active") throw new ApiError(403, "NOT_ALLOWED", "You were removed from this game");
+    const rd = await currentRound(tx, g);
+    if (!rd) throw new ApiError(409, "NO_ACTIVE_ROUND", "No round is running");
+    const rows = await tx
+      .select({ id: assignments.playerId, alive: assignments.alive })
+      .from(assignments)
+      .innerJoin(players, eq(players.id, assignments.playerId))
+      .where(and(eq(assignments.roundId, rd.id), eq(players.status, "active")));
+    const me = rows.find((r) => r.id === player.id);
+    if (!me || !me.alive) throw new ApiError(403, "NOT_ALLOWED", "Only alive players can vote");
+    if (input.targetId === null) {
+      if (!g.votingAbstain) throw new ApiError(400, "ABSTAIN_OFF", "Abstaining is not allowed in this game");
+    } else if (!rows.some((r) => r.id === input.targetId && r.alive)) {
+      throw new ApiError(400, "INVALID_INPUT", "Pick an alive player");
+    }
+    await tx
+      .insert(votes)
+      .values({ gameId: g.id, session: g.votingSession, voterPlayerId: player.id, targetPlayerId: input.targetId })
+      .onConflictDoUpdate({
+        target: [votes.gameId, votes.session, votes.voterPlayerId],
+        set: { targetPlayerId: input.targetId, updatedAt: new Date() },
+      });
+    await bump(tx, g.id);
+    return { ok: true };
+  });
+}
 
 export const winnerSchema = z.enum(["mafia", "citizens", "none"]);
 

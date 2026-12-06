@@ -343,7 +343,11 @@
     "NIGHT_INCOMPLETE": "Every acting player needs an entry or a skip.",
     "NOTHING_TO_UNDO": "There is no committed night to undo.",
     "NOTHING_TO_REVEAL": "Commit the night before showing the result.",
-    "SCREEN_NOT_FOUND": "Screen not found. Check the code."
+    "SCREEN_NOT_FOUND": "Screen not found. Check the code.",
+    "VOTING_CLOSED": "Voting is not open.",
+    "VOTING_OFF": "Voting is turned off for this game.",
+    "ABSTAIN_OFF": "Abstaining is not allowed in this game.",
+    "NOT_ALLOWED": "You can't do that."
   },
   "profile": {
     "title": "My profile",
@@ -709,5 +713,29 @@
     "max50": "Up to 50 codes",
     "rangeNote": "At most 366 days",
     "emptyTemplates": "No saved templates"
+  },
+  "vote": {
+    "title": "Vote",
+    "open": "Open",
+    "closed": "Closed",
+    "progress": "{voted} of {total} voted",
+    "notVoted": "You haven't voted yet",
+    "youVoted": "Your vote is in. You can change it until voting closes.",
+    "youAbstained": "You abstained",
+    "votesCount": "{count} votes",
+    "abstain": "Abstain",
+    "enable": "Player voting",
+    "allowAbstain": "Allow abstaining",
+    "on": "On",
+    "off": "Off",
+    "hint": "Alive players vote from their own phones and can change their vote until you close voting. You see who voted for whom; players see only the counts.",
+    "start": "Start voting",
+    "reopen": "Start a new vote",
+    "close": "Close voting",
+    "missing": "Not voted yet",
+    "abstainedCount": "{count} abstained",
+    "tie": "Tie: nobody is eliminated automatically. You can still eliminate someone below.",
+    "eliminate": "Eliminate {name}",
+    "settings": "Voting settings"
   }
 }

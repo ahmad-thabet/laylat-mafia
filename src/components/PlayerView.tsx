@@ -7,6 +7,7 @@ import { useResultLabel } from "@/lib/use-error";
 import { roleName, type MeState } from "@/lib/types";
 import { PlayerCard } from "./PlayerCard";
 import { CodeBig } from "./QRPanel";
+import { VoteCard } from "./Voting";
 import { OfflineBanner, PlayerList, VerifiedBadge } from "./common";
 
 export function PlayerView({ code, token, onInvalid }: { code: string; token: string; onInvalid: () => void }) {
@@ -16,7 +17,7 @@ export function PlayerView({ code, token, onInvalid }: { code: string; token: st
   const tc = useTranslations("common");
   const result = useResultLabel();
   const locale = useLocale();
-  const { data, error } = usePolled<MeState>(`/api/games/${code}/me`, token);
+  const { data, error, mutate } = usePolled<MeState>(`/api/games/${code}/me`, token);
   const [awake, setAwake] = useState(false);
   const [changed, setChanged] = useState<string | null>(null);
   const lastDuty = useRef<{ key: string; duty: string | null } | null>(null);
@@ -153,6 +154,7 @@ export function PlayerView({ code, token, onInvalid }: { code: string; token: st
           {data.duty === "kill" ? t("dutyKill") : data.duty === "silence" ? t("dutySilence") : t("dutyBoth")}
         </p>
       )}
+      {data.voting?.enabled && !over && <VoteCard code={code} token={token} voting={data.voting} onChange={() => void mutate()} />}
       <PlayerCard role={data.role} alive={data.alive} dealKey={`${data.round}:${data.dealtAt ?? ""}`} />
       {"wakeLock" in navigator && (
         <button type="button" className="btn btn-ghost w-full" onClick={toggleAwake} aria-pressed={awake}>

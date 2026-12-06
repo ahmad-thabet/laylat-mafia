@@ -45,6 +45,12 @@ export const games = pgTable(
     revealedRound: integer("revealed_round").notNull().default(0),
     wakeOrder: jsonb("wake_order").$type<string[][]>().notNull().default(sql`'[]'::jsonb`),
     setup: jsonb("setup").$type<Setup>().notNull().default(DEFAULT_SETUP),
+    /** v0.21 player voting add-on. Off by default; every column is additive. */
+    votingEnabled: boolean("voting_enabled").notNull().default(false),
+    votingAbstain: boolean("voting_abstain").notNull().default(false),
+    votingOpen: boolean("voting_open").notNull().default(false),
+    votingSession: integer("voting_session").notNull().default(0),
+    votingRound: integer("voting_round").notNull().default(0),
     createdAt: tz("created_at").notNull().defaultNow(),
     updatedAt: tz("updated_at").notNull().defaultNow(),
     lastActivityAt: tz("last_activity_at").notNull().defaultNow(),
@@ -218,6 +224,20 @@ export const nightActions = pgTable(
     createdAt: tz("created_at").notNull().defaultNow(),
   },
   (t) => [uniqueIndex("night_actions_uq").on(t.nightId, t.actorPlayerId, t.slot)],
+);
+
+/** v0.21: one row per voter per voting session. A null target is an explicit abstain (only when the game allows it). Rollback is dropping the table and columns. */
+export const votes = pgTable(
+  "votes",
+  {
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+    gameId: uuid("game_id").notNull().references(() => games.id, { onDelete: "cascade" }),
+    session: integer("session").notNull(),
+    voterPlayerId: uuid("voter_player_id").notNull().references(() => players.id, { onDelete: "cascade" }),
+    targetPlayerId: uuid("target_player_id").references(() => players.id, { onDelete: "cascade" }),
+    updatedAt: tz("updated_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("votes_session_voter_uq").on(t.gameId, t.session, t.voterPlayerId)],
 );
 
 /** v0.14: a Storyteller removes a player for a rule violation (reason recorded for the game log and reports). */

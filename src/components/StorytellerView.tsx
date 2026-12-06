@@ -9,6 +9,7 @@ import { roleName, type AdminPlayer, type AdminState, type RoleCard } from "@/li
 import { ConfirmDialog } from "./ConfirmDialog";
 import { RemoveDialog } from "./RemoveDialog";
 import { CodeBig, QRPanel } from "./QRPanel";
+import { VotingPanel, VotingSettings } from "./Voting";
 import { OfflineBanner, PlayerList, VerifiedBadge } from "./common";
 import { RoleManager } from "./RoleManager";
 import { ScreenPanel } from "./ScreenPanel";
@@ -139,6 +140,7 @@ function Lobby({
   const t = useTranslations("lobby");
   const tc = useTranslations("common");
   const tr = useTranslations("roles");
+  const tv = useTranslations("vote");
   const result = useResultLabel();
   const locale = useLocale();
   const [rolesOpen, setRolesOpen] = useState(false);
@@ -185,6 +187,10 @@ function Lobby({
         )}
       </PlayerList>
       <RemovalLog data={data} />
+      <details className="panel" data-testid="voting-settings">
+        <summary className="min-h-12 cursor-pointer py-2 font-bold">{tv("title")}</summary>
+        <VotingSettings voting={data.voting} act={act} />
+      </details>
       <section className="panel space-y-3">
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm text-muted">{tr("deckVsPlayers", { deck: data.deckTotal, players: n })}</p>
@@ -405,6 +411,16 @@ function Dashboard({ data, act, ask, remove }: { data: AdminState; act: Act; ask
         />
       )}
 
+      {!winner && (phase === "night" || phase === "day") && (
+        <VotingPanel
+          voting={data.voting}
+          act={act}
+          onEliminate={(id) => {
+            const p = rows.find((r) => r.id === id);
+            if (p && p.alive) void toggleAlive(p, false);
+          }}
+        />
+      )}
       <section className="panel" aria-label={t("players")}>
         <h2 className="mb-2 font-bold">
           {t("players")} {data.kickedCount > 0 && <span className="text-sm font-normal text-muted">({t("kickedCount", { count: data.kickedCount })})</span>}
