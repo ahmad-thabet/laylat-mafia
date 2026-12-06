@@ -747,6 +747,13 @@
     "githubNote": "Full notes on GitHub",
     "items": [
       {
+        "version": "0.23.1",
+        "date": "6 Dec 2026",
+        "title": "Refreshed README screenshots",
+        "summary": "The README screenshots were regenerated from the current app, in English and Arabic. No change for players.",
+        "points": []
+      },
+      {
         "version": "0.23.0",
         "date": "6 Dec 2026",
         "title": "What's new page",

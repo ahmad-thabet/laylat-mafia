@@ -24,7 +24,7 @@ Mobile first, shown at 375px. Light and dark themes, English and Arabic.
 | --- | --- | --- | --- |
 | <img src="docs/screenshots/home-en-light.png" width="180" alt="Home, English, light"> | <img src="docs/screenshots/roles-en-dark.png" width="180" alt="Roles and deck"> | <img src="docs/screenshots/storyteller-en-light.png" width="180" alt="Storyteller, light"> | <img src="docs/screenshots/card-en-dark.png" width="180" alt="Role card, English"> |
 
-Regenerate them with `node scripts/screenshots.mjs http://localhost:3100` while the app runs (see the script header).
+Regenerate them with `ADMIN_PASSWORD=demo-pass node scripts/screenshots.mjs http://localhost:3100` while the app runs with the same `ADMIN_PASSWORD` and `DATABASE_URL=pglite:memory` (see the script header). It uses dummy players only.
 
 ## Profiles, stats and admin panel
 
@@ -156,6 +156,7 @@ The app has a **What's new** page (`/en/releases`, `/ar/releases`, linked from t
 - v0.21.0: optional player voting: the storyteller switches it on per game (off by default), alive players vote from their own phones and can change their vote until voting closes, the storyteller sees who voted for whom and eliminates the leader with one tap. Ties eliminate nobody, and abstaining is a per-game option.
 - v0.22.0: the storyteller's night log and script now collapse, and the switch to day or night stays visible when the script is collapsed.
 - v0.23.0: a What's new page on the home page with short, expandable release notes (latest open) in Arabic and English, an updated user guide (voting, collapsible night log and script, player search) and a refreshed README.
+- v0.23.1: the README screenshot script works again with the current screens (collapsed roles sections, the admin shell, the profile page), and all README screenshots were regenerated.
 
 ## License
 
