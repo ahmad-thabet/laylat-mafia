@@ -24,7 +24,7 @@ export function QRSvg({ text }: { text: string }) {
   );
 }
 
-export function QRPanel({ code }: { code: string }) {
+export function QRPanel({ code, bare }: { code: string; bare?: boolean }) {
   const t = useTranslations("lobby");
   const tc = useTranslations("common");
   const locale = useLocale();
@@ -46,9 +46,9 @@ export function QRPanel({ code }: { code: string }) {
     }
   }
 
-  return (
-    <section className="panel text-center" aria-label={t("qrTitle")}>
-      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">{t("qrTitle")}</h2>
+  const body = (
+    <>
+      {!bare && <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">{t("qrTitle")}</h2>}
       <div className="mx-auto aspect-square w-60 overflow-hidden rounded-2xl bg-white p-1">{url && <QRSvg text={url} />}</div>
       <div className="mt-4 flex gap-3">
         <button type="button" className="btn btn-ghost flex-1" onClick={copy}>
@@ -60,6 +60,12 @@ export function QRPanel({ code }: { code: string }) {
           </button>
         )}
       </div>
+    </>
+  );
+  if (bare) return <div className="pt-2 text-center">{body}</div>;
+  return (
+    <section className="panel text-center" aria-label={t("qrTitle")}>
+      {body}
     </section>
   );
 }
