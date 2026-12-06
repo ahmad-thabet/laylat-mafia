@@ -151,3 +151,5 @@ MIT
 - v0.18.4: security hardening: CI actions are pinned to exact commits and kept updated by Dependabot.
 
 - v0.18.5: security hardening: the admin session cookie can be signed with a dedicated `ADMIN_SESSION_SECRET` instead of the admin password.
+
+- v0.18.6: Dependabot is limited to one open pull request at a time.
