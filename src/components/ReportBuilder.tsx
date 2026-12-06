@@ -122,7 +122,7 @@ export function ReportBuilder() {
   };
 
   const check = (list: Sec[], s: Sec, set: (v: Sec[]) => void) => (
-    <label key={s} className="flex min-h-10 items-center gap-2 rounded-xl bg-navy px-3">
+    <label key={s} className="flex min-h-11 items-center gap-2 rounded-xl bg-navy px-3">
       <input type="checkbox" checked={list.includes(s)} onChange={(e) => set(e.target.checked ? [...list, s] : list.filter((x) => x !== s))} />
       {t(`sec_${s}`)}
     </label>
@@ -151,7 +151,7 @@ export function ReportBuilder() {
               <p className="text-xs text-muted">{subjectType === "range" ? t("filterPlayers") : t("max20")}</p>
               <div className="flex flex-wrap gap-2">
                 {profiles.slice(0, 40).map((p) => (
-                  <label key={p.id} className={`flex min-h-10 items-center gap-1 rounded-xl px-3 ${ids.includes(p.id) ? "bg-gold/20 text-gold-soft" : "bg-navy"}`}>
+                  <label key={p.id} className={`flex min-h-11 items-center gap-1 rounded-xl px-3 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-gold-soft ${ids.includes(p.id) ? "bg-gold/20 text-gold-soft" : "bg-navy"}`}>
                     <input type="checkbox" className="sr-only" checked={ids.includes(p.id)} onChange={(e) => setIds(e.target.checked ? [...ids, p.id].slice(0, 20) : ids.filter((x) => x !== p.id))} />
                     <span className="emoji-font">{p.avatar}</span> <bdi>{p.name}</bdi>{p.verified && <> <VerifiedBadge /></>}
                   </label>
@@ -169,7 +169,7 @@ export function ReportBuilder() {
           {subjectType === "games" && (
             <div className="space-y-1">
               <p className="text-xs text-muted">{t("gamesSubject")} · {t("max50")}</p>
-              <input className="field w-full" dir="ltr" placeholder={t("codesPlaceholder")} value={codes} onChange={(e) => setCodes(e.target.value.toUpperCase())} />
+              <input className="field w-full" dir="ltr" aria-label={t("gamesSubject")} placeholder={t("codesPlaceholder")} value={codes} onChange={(e) => setCodes(e.target.value.toUpperCase())} />
             </div>
           )}
           <button type="button" className="btn btn-gold" disabled={!buildSpec()} onClick={() => setStep(2)}>{t("next")}</button>
@@ -181,7 +181,7 @@ export function ReportBuilder() {
           <div className="flex flex-wrap gap-2">{SECTIONS.map((s) => check(sections, s, setSections))}</div>
           <div className="flex flex-wrap gap-2">
             {METRICS.map((m) => (
-              <label key={m} className="flex min-h-10 items-center gap-2 rounded-xl bg-navy px-3 text-sm">
+              <label key={m} className="flex min-h-11 items-center gap-2 rounded-xl bg-navy px-3 text-sm">
                 <input type="checkbox" checked={metrics.includes(m)} onChange={(e) => setMetrics(e.target.checked ? [...metrics, m] : metrics.filter((x) => x !== m))} />
                 {t(`met_${m}`)}
               </label>
@@ -284,9 +284,9 @@ export function ReportBuilder() {
                 <bdi>{tp.name}</bdi>
               )}
               <span className="flex gap-2">
-                <button type="button" className="btn btn-ghost min-h-10 px-3 text-xs" onClick={() => void run(tp.spec as Spec)}>{t("runThis")}</button>
-                <button type="button" className="btn btn-ghost min-h-10 px-3 text-xs" onClick={() => setRenaming({ id: tp.id, name: tp.name })}>{t("rename")}</button>
-                <button type="button" className="btn btn-danger min-h-10 px-3 text-xs" onClick={() => setConfirmDel(tp.id)}>{ta("delete")}</button>
+                <button type="button" className="btn btn-ghost min-h-11 px-3 text-xs" onClick={() => void run(tp.spec as Spec)}>{t("runThis")}</button>
+                <button type="button" className="btn btn-ghost min-h-11 px-3 text-xs" onClick={() => setRenaming({ id: tp.id, name: tp.name })}>{t("rename")}</button>
+                <button type="button" className="btn btn-danger min-h-11 px-3 text-xs" onClick={() => setConfirmDel(tp.id)}>{ta("delete")}</button>
               </span>
             </li>
           ))}

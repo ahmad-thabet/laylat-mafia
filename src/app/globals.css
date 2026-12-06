@@ -9,6 +9,8 @@
   --color-gold-soft: #f0c44c;
   --color-blood: #c0392b;
   --color-muted: #93a0bd;
+  --color-team-mafia: #ff8a7a;
+  --color-team-citizen: #9be3b0;
   --font-sans: var(--font-inter), var(--font-cairo), system-ui, sans-serif;
 }
 
@@ -25,6 +27,8 @@ html[data-theme="light"] {
   --color-line: #d8d0bb;
   --color-gold-soft: #8a5f00;
   --color-muted: #566280;
+  --color-team-mafia: #b42318;
+  --color-team-citizen: #166534;
   --fg: #172036;
   --field-fg: #172036;
   color-scheme: light;
@@ -173,6 +177,17 @@ body {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .btn:active {
+    transform: none;
+  }
   .card-inner {
     transition: none;
   }

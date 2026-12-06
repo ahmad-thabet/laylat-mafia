@@ -407,7 +407,7 @@ function Dashboard({ data, act, ask, remove }: { data: AdminState; act: Act; ask
                   {p.silenced && <p className="text-xs text-amber-300">🤐 {t("silencedBadge")}</p>}
                   {p.duty && p.alive && <p className="text-xs text-red-300">{p.duty === "kill" ? "🔪" : p.duty === "silence" ? "🤐" : "🔪🤐"} {t(`duty_${p.duty}`)}</p>}
                   {p.role?.key === "sniper" && p.shotsLeft !== null && <p className="text-xs text-muted">🎯 {t("shotsLeft", { count: p.shotsLeft })}</p>}
-                  {p.role && <p className="text-xs" style={{ color: p.role.team === "mafia" ? "#ff8a7a" : "#9be3b0" }}>{roleName(p.role as RoleCard, locale)}</p>}
+                  {p.role && <p className={`text-xs ${p.role.team === "mafia" ? "text-team-mafia" : "text-team-citizen"}`}>{roleName(p.role as RoleCard, locale)}</p>}
                 </div>
                 <button
                   type="button"

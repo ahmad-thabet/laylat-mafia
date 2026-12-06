@@ -329,8 +329,8 @@ export function AdminClient() {
                           <td className={td}>{formatNumber(r.wins, locale)}/{formatNumber(r.games, locale)}</td>
                           <td className={td}>{fmt(r.lastSeenAt, locale)}</td>
                           <td className={`${td} whitespace-nowrap`}>
-                            <button type="button" className="btn btn-ghost min-h-10 px-3 text-xs" onClick={() => void open(r.id)}>{t("open")}</button>{" "}
-                            <button type="button" className="btn btn-danger min-h-10 px-3 text-xs" onClick={() => delProfile(r.id)}>{t("delete")}</button>
+                            <button type="button" className="btn btn-ghost min-h-11 px-3 text-xs" onClick={() => void open(r.id)}>{t("open")}</button>{" "}
+                            <button type="button" className="btn btn-danger min-h-11 px-3 text-xs" onClick={() => delProfile(r.id)}>{t("delete")}</button>
                           </td>
                         </tr>
                       ))}
@@ -349,8 +349,8 @@ export function AdminClient() {
                         </span>
                       </span>
                       <span className="flex gap-2">
-                        <button type="button" className="btn btn-ghost min-h-10 px-3 text-xs" onClick={() => void open(r.id)}>{t("open")}</button>
-                        <button type="button" className="btn btn-danger min-h-10 px-3 text-xs" onClick={() => delProfile(r.id)}>{t("delete")}</button>
+                        <button type="button" className="btn btn-ghost min-h-11 px-3 text-xs" onClick={() => void open(r.id)}>{t("open")}</button>
+                        <button type="button" className="btn btn-danger min-h-11 px-3 text-xs" onClick={() => delProfile(r.id)}>{t("delete")}</button>
                       </span>
                     </li>
                   ))}
@@ -388,8 +388,8 @@ export function AdminClient() {
                           <td className={td}><bdi>{g.storyteller}</bdi></td>
                           <td className={td}>{fmt(g.lastActivityAt, locale)}</td>
                           <td className={`${td} whitespace-nowrap`}>
-                            <button type="button" className="btn btn-ghost min-h-10 px-3 text-xs" onClick={() => void openGame(g.code)}>{t("report")}</button>{" "}
-                            <button type="button" className="btn btn-danger min-h-10 px-3 text-xs" onClick={() => delGame(g.code)}>{t("delete")}</button>
+                            <button type="button" className="btn btn-ghost min-h-11 px-3 text-xs" onClick={() => void openGame(g.code)}>{t("report")}</button>{" "}
+                            <button type="button" className="btn btn-danger min-h-11 px-3 text-xs" onClick={() => delGame(g.code)}>{t("delete")}</button>
                           </td>
                         </tr>
                       ))}
@@ -408,8 +408,8 @@ export function AdminClient() {
                         </span>
                       </span>
                       <span className="flex gap-2">
-                        <button type="button" className="btn btn-ghost min-h-10 px-3 text-xs" onClick={() => void openGame(g.code)}>{t("report")}</button>
-                        <button type="button" className="btn btn-danger min-h-10 px-3 text-xs" onClick={() => delGame(g.code)}>{t("delete")}</button>
+                        <button type="button" className="btn btn-ghost min-h-11 px-3 text-xs" onClick={() => void openGame(g.code)}>{t("report")}</button>
+                        <button type="button" className="btn btn-danger min-h-11 px-3 text-xs" onClick={() => delGame(g.code)}>{t("delete")}</button>
                       </span>
                     </li>
                   ))}

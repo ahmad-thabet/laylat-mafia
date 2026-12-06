@@ -115,6 +115,12 @@ export function ScreenView({ code }: { code: string }) {
                 <span className="block text-6xl" aria-hidden>{r.emoji}</span>
                 <span dir="auto" className="block">{r.name}</span>
                 <span className="block text-2xl text-muted">{locale === "ar" ? r.nameAr : r.nameEn}</span>
+                {!r.alive && (
+                  <span className="block text-2xl font-bold">
+                    <span aria-hidden>✝ </span>
+                    {tc("dead")}
+                  </span>
+                )}
               </li>
             ))}
           </ul>
