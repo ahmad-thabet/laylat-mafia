@@ -14,6 +14,7 @@ import { getDb } from "@/db";
 import { GET as screenGet } from "@/app/api/screen/[code]/route";
 import { POST as revealPost } from "@/app/api/games/[code]/night/reveal/route";
 import { POST as regenPost } from "@/app/api/games/[code]/screen/regenerate/route";
+import { PUT as styleRoute } from "@/app/api/games/[code]/screen/style/route";
 import { POST as endGamePost } from "@/app/api/games/[code]/admin/end-game/route";
 
 // ---------- API ----------
@@ -77,7 +78,10 @@ const screen = (code: string, headers: Record<string, string> = {}) =>
     { params: Promise.resolve({ code }) },
   );
 const reveal = (g: G) => call(revealPost as Handler, g.code, { method: "POST", token: g.st });
-const FORBIDDEN = /"role"|"night"|slots|isMafia|saved|detective|protect|targetId|duty|storytellerToken|"team"|silenceTarget/;
+// `"night":` catches a leaked night object key; the public `"phase":"night"` value (announced out loud by the storyteller) does not match it.
+const FORBIDDEN = /"role"|"night":|slots|isMafia|saved|detective|protect|targetId|duty|storytellerToken|"team"|silenceTarget/;
+// v0.24: the whole screen payload is a fixed whitelist. `phase` and `style` are public (the storyteller announces the phase and picks the style).
+const SCREEN_KEYS = ["alive", "end", "phase", "result", "round", "status", "style"];
 
 async function fullLog(g: G, c: Awaited<ReturnType<typeof cast9>>, over: Record<string, string | null> = {}) {
   const t = (k: string, d: string | null) => (k in over ? over[k] : d);
@@ -104,6 +108,9 @@ describe("TV screen", () => {
     const j = await r.json();
     expect(j.status).toBe("lobby");
     expect(j.alive).toEqual([{ name: "Zed", verified: false }]);
+    expect(j.phase).toBe("lobby");
+    expect(j.style).toBe("calm");
+    expect(Object.keys(j).sort()).toEqual(SCREEN_KEYS);
     expect(JSON.stringify(j)).not.toMatch(FORBIDDEN);
   });
 
@@ -119,12 +126,14 @@ describe("TV screen", () => {
     expect(JSON.stringify(j)).not.toMatch(FORBIDDEN);
     expect(j.alive).toHaveLength(9);
     expect(j.result).toBeNull();
+    expect(Object.keys(j).sort()).toEqual(SCREEN_KEYS);
     // committed, not revealed: the death and the silence are not visible yet
     await fullLog(g, c, { kill: c.cits[2].id, silence: c.cits[1].id, check: c.boss.id, protect: c.cits[0].id });
     expect((await commit(g)).status).toBe(200);
     j = await (await screen(code)).json();
     expect(j.alive).toHaveLength(9);
     expect(j.result).toBeNull();
+    expect(Object.keys(j).sort()).toEqual(SCREEN_KEYS);
     expect(JSON.stringify(j)).not.toMatch(FORBIDDEN);
     for (const p of g.players) {
       const me = await (await call(meRoute as Handler, g.code, { token: p.token })).json();
@@ -137,7 +146,32 @@ describe("TV screen", () => {
     expect(j.result.deaths).toEqual([c.cits[2].name]);
     expect(j.result.silenced).toEqual([c.cits[1].name]);
     expect(Object.keys(j.result).sort()).toEqual(["deaths", "silenced"]);
+    expect(Object.keys(j).sort()).toEqual(SCREEN_KEYS);
     expect(JSON.stringify(j)).not.toMatch(FORBIDDEN);
+  });
+
+  it("v0.24 style: storyteller switches calm/fun, players cannot, the screen reports it", async () => {
+    const g = await game();
+    const a = await admin(g);
+    const code = a.screenCode as string;
+    expect(await (await screen(code)).json()).toMatchObject({ style: "calm" });
+    const stylePut = (token: string, body: unknown) =>
+      (styleRoute as unknown as Handler)(
+        new Request("http://test/api/x", {
+          method: "PUT",
+          headers: { "content-type": "application/json", "x-forwarded-for": `10.9.9.${(ip++ % 250) + 1}`, authorization: `Bearer ${token}` },
+          body: JSON.stringify(body),
+        }),
+        { params: Promise.resolve({ code: g.code }) },
+      );
+    // a player token is not the storyteller
+    expect((await stylePut(g.players[0].token, { style: "fun" })).status).not.toBe(200);
+    expect((await stylePut(g.st, { style: "fun" })).status).toBe(200);
+    expect(await (await screen(code)).json()).toMatchObject({ style: "fun" });
+    expect((await admin(g)).screenStyle).toBe("fun");
+    expect((await stylePut(g.st, { style: "opera" })).status).toBe(400);
+    expect((await stylePut(g.st, { style: "calm" })).status).toBe(200);
+    expect(await (await screen(code)).json()).toMatchObject({ style: "calm" });
   });
 
   it("a saved player is not shown as saved on the screen", async () => {

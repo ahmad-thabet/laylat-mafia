@@ -1,0 +1,1 @@
+ALTER TABLE "games" ADD COLUMN "screen_style" varchar(16) DEFAULT 'calm' NOT NULL;

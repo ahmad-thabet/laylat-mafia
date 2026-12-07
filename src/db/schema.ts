@@ -42,6 +42,8 @@ export const games = pgTable(
     sniperShots: integer("sniper_shots").notNull().default(1),
     screenCode: varchar("screen_code", { length: 6 }).unique(),
     screenVersion: integer("screen_version").notNull().default(0),
+    /** v0.24: TV scenes and sounds style picked by the storyteller. */
+    screenStyle: varchar("screen_style", { length: 16 }).notNull().default("calm"),
     revealedRound: integer("revealed_round").notNull().default(0),
     wakeOrder: jsonb("wake_order").$type<string[][]>().notNull().default(sql`'[]'::jsonb`),
     setup: jsonb("setup").$type<Setup>().notNull().default(DEFAULT_SETUP),
