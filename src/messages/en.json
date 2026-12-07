@@ -607,7 +607,7 @@
       },
       {
         "title": "12. The TV screen",
-        "text": "A big screen for the whole room: alive players, the night result and the final roles. It has no controls and shows no secrets.",
+        "text": "A big screen for the whole room: alive players, the night result and the final roles, now with short scenes and sounds (night, dawn, the reveal and the win). The storyteller picks a calm or an over-the-top style. Tap the screen once for sound; mute and volume sit in the corner. It shows no secrets.",
         "points": [
           "On the Storyteller phone open TV screen. It shows a 6-character screen code and a QR code. Open the link or type the code on the TV page. Several screens can be open.",
           "The screen lists the alive players and the round number. It refreshes by itself every few seconds.",
@@ -643,7 +643,16 @@
     "winNone": "Nobody is left",
     "rolesTitle": "Everyone's role",
     "notFound": "Screen not found. Check the code or ask the Storyteller for a new one.",
-    "offline": "Connection lost. Retrying..."
+    "offline": "Connection lost. Retrying...",
+    "enableSound": "Tap to turn the sound on",
+    "soundOn": "Turn the sound on",
+    "soundOff": "Mute",
+    "volume": "Volume",
+    "sceneNight": "Night falls…",
+    "sceneDawn": "The town wakes up…",
+    "styleLabel": "Screen scenes and sounds",
+    "styleCalm": "Calm",
+    "styleFun": "Over the top"
   },
   "removal": {
     "title": "Remove {name} from the game?",
@@ -746,6 +755,13 @@
     "link": "📰 What's new",
     "githubNote": "Full notes on GitHub",
     "items": [
+      {
+        "version": "0.24.0",
+        "date": "8 Dec 2026",
+        "title": "TV scenes and sounds",
+        "summary": "The TV screen now plays a short scene with sound: night falls when the Storyteller switches to night, dawn and a heartbeat before the result, and confetti with a fanfare for the winner. The Storyteller picks a calm or an over-the-top style. Tap once on the TV to turn the sound on; mute and volume stay in the corner.",
+        "points": []
+      },
       {
         "version": "0.23.1",
         "date": "6 Dec 2026",

@@ -34,6 +34,22 @@ export function ScreenPanel({ data, act, ask }: { data: AdminState; act: Act; as
         <p dir="ltr" data-testid="screen-code" className="text-4xl font-black tracking-[0.2em] text-gold-soft">{code}</p>
         <div className="mx-auto aspect-square w-44 overflow-hidden rounded-2xl bg-white p-1">{url && <QRSvg text={url} />}</div>
         {url && <a href={url} target="_blank" rel="noreferrer" className="btn btn-ghost w-full">{t("openLink")}</a>}
+        <div className="space-y-1" data-testid="screen-style">
+          <p className="text-sm text-muted">{t("styleLabel")}</p>
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label={t("styleLabel")}>
+            {(["calm", "fun"] as const).map((s) => (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={data.screenStyle === s}
+                className={`btn w-full ${data.screenStyle === s ? "btn-gold" : "btn-ghost"}`}
+                onClick={() => void act("/screen/style", { style: s }, "PUT")}
+              >
+                {s === "calm" ? t("styleCalm") : t("styleFun")}
+              </button>
+            ))}
+          </div>
+        </div>
         <button type="button" className="btn btn-ghost w-full" onClick={() => ask(t("regenConfirm"), () => void act("/screen/regenerate"), false)}>
           {t("regenerate")}
         </button>

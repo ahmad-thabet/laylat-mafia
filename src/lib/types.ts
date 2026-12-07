@@ -81,6 +81,8 @@ export interface AdminState {
   removals: { id: string; playerName: string; round: number; reason: string; note: string | null; at: string }[];
   setup: import("./game-logic").Setup;
   screenCode: string | null;
+  /** v0.24: TV scene and sound style. */
+  screenStyle: "calm" | "fun";
   voting: VotingState;
   wakeOrder: string[][];
   wakeGroups: string[][];
@@ -122,6 +124,10 @@ export const roleDesc = (r: { descriptionEn: string; descriptionAr: string }, lo
 
 export interface ScreenState {
   status: "lobby" | "playing";
+  /** v0.24: drives the night/dawn scenes. Public information (the storyteller announces the phase out loud). */
+  phase: "lobby" | "night" | "day" | "ended";
+  /** v0.24: scene and sound style picked by the storyteller. */
+  style: "calm" | "fun";
   round: number;
   alive: { name: string; verified: boolean }[];
   result: { deaths: string[]; silenced: string[] } | null;

@@ -206,3 +206,86 @@ body {
   .print\:hidden { display: none !important; }
   section { break-inside: avoid; }
 }
+
+/* v0.24: TV scenes (night, dawn, heartbeat, win confetti). The reduced-motion block above flattens all of these to instant fades. */
+.scene-night {
+  background: linear-gradient(#020617, #0b1330 60%, #101a3f);
+  animation: scene-in 0.8s ease-out;
+}
+.scene-moon {
+  position: absolute;
+  top: 16%;
+  inset-inline-end: 12%;
+  width: 9rem;
+  height: 9rem;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 35%, #fef9c3, #fde68a 60%, #f59e0b);
+  box-shadow: 0 0 6rem 2rem rgba(253, 230, 138, 0.25);
+  animation: moon-rise 4s ease-out;
+}
+.scene-star {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background: #e2e8f0;
+  animation: twinkle 1.8s ease-in-out infinite;
+}
+.scene-dawn {
+  background: linear-gradient(#0b1330, #1e3a5f 45%, #b45309 85%, #f59e0b);
+  animation: scene-in 1.2s ease-out;
+}
+.scene-sun {
+  position: absolute;
+  bottom: -4rem;
+  left: 50%;
+  width: 10rem;
+  height: 10rem;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 40% 35%, #fff7ed, #fdba74 55%, #f97316);
+  box-shadow: 0 0 8rem 3rem rgba(249, 115, 22, 0.35);
+  animation: sun-rise 2.8s ease-out forwards;
+}
+.scene-heart {
+  animation: heart-beat 0.85s ease-in-out infinite;
+}
+.scene-caption {
+  position: relative;
+  font-size: 3.5rem;
+  font-weight: 900;
+  color: var(--color-gold-soft);
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.6);
+  animation: caption-in 1.2s ease-out;
+}
+.confetti {
+  position: absolute;
+  top: -3rem;
+  height: 1.3rem;
+  border-radius: 2px;
+  animation: confetti-fall linear infinite;
+}
+@keyframes scene-in {
+  from { opacity: 0; }
+}
+@keyframes moon-rise {
+  from { transform: translateY(6rem); opacity: 0; }
+}
+@keyframes sun-rise {
+  from { transform: translate(-50%, 10rem); }
+  to { transform: translate(-50%, -2rem); }
+}
+@keyframes twinkle {
+  50% { opacity: 0.2; }
+}
+@keyframes heart-beat {
+  0%, 100% { transform: scale(1); }
+  12% { transform: scale(1.18); }
+  24% { transform: scale(1); }
+  36% { transform: scale(1.14); }
+}
+@keyframes caption-in {
+  from { opacity: 0; transform: translateY(1.5rem); }
+}
+@keyframes confetti-fall {
+  to { transform: translateY(115vh) rotate(720deg); }
+}

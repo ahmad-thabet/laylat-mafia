@@ -364,6 +364,7 @@ export async function adminState(game: Game, db: Db) {
     removals: removalRows.map((r) => ({ id: r.id, playerName: r.playerName, round: r.roundNumber, reason: r.reason, note: r.note, at: r.createdAt.toISOString() })),
     setup: game.setup,
     screenCode: game.screenCode,
+    screenStyle: game.screenStyle === "fun" ? "fun" : "calm",
     voting: await votingView(db, game, true),
     night,
     ...wake,
@@ -581,7 +582,13 @@ export async function screenState(rawCode: string, req?: Request) {
   if (!g || g.status === "ended") throw miss();
   const roster = await activePlayers(db, g.id);
   const vSet = await verifiedPlayerIds(db, roster);
-  const base = { etag: `W/"${g.version}-${g.screenVersion}"`, status: g.status as "lobby" | "playing", round: g.currentRound };
+  const base = {
+    etag: `W/"${g.version}-${g.screenVersion}"`,
+    status: g.status as "lobby" | "playing",
+    phase: g.phase,
+    style: (g.screenStyle === "fun" ? "fun" : "calm") as "calm" | "fun",
+    round: g.currentRound,
+  };
   const rd = g.status === "playing" ? await currentRound(db, g) : null;
   if (!rd) {
     return { ...base, alive: roster.map((p) => ({ name: p.name, verified: vSet.has(p.id) })), result: null, end: null };
@@ -864,6 +871,13 @@ const nightActions_ = {
       await tx.update(games).set({ revealedRound: night.number }).where(eq(games.id, g.id));
     }),
 
+  /** v0.24: the storyteller picks the TV scene and sound style. */
+  setScreenStyle: (req: Request, code: string, input: z.infer<typeof screenStyleSchema>) =>
+    mutate(req, code, async (tx, g) => {
+      if (g.status === "ended") throw new ApiError(409, "GAME_ENDED", "This game has ended");
+      await tx.update(games).set({ screenStyle: input.style }).where(eq(games.id, g.id));
+    }),
+
   /** New screen code. The old one stops working. */
   regenerateScreen: (req: Request, code: string) =>
     mutate(req, code, async (tx, g) => {
@@ -981,6 +995,7 @@ async function votingView(db: Db | Tx, game: Game, withNames: boolean): Promise<
 }
 
 export const votingSettingsSchema = z.object({ enabled: z.boolean().optional(), abstain: z.boolean().optional() });
+export const screenStyleSchema = z.object({ style: z.enum(["calm", "fun"]) });
 export const castVoteSchema = z.object({ targetId: z.string().uuid().nullable() });
 
 export const votingAdmin = {
