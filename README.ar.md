@@ -75,6 +75,16 @@ pnpm dev
 
 للتطوير بلا قاعدة بيانات: `DATABASE_URL=pglite:memory`. الاختبارات تستخدمه.
 
+## النشر على Vercel (مع Neon، الخطط المجانية)
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/ahmad-thabet/laylat-mafia)
+
+1. في Vercel: Add New ثم Project واستورد المستودع. كل دفع إلى `main` يُنشر تلقائيًا.
+2. في مشروع Vercel: Storage ثم Create ثم Neon (الخطة المجانية)، واربطه بالمشروع لتُحقن `DATABASE_URL`.
+3. أضف متغير البيئة `CRON_SECRET` (أي نص عشوائي طويل)، واختياريًا `NEXT_PUBLIC_APP_URL`.
+4. نفّذ `pnpm db:migrate` مرة واحدة مع `DATABASE_URL` الخاص بالإنتاج، وكررها بعد أي تغيير في المخطط.
+5. ملف `vercel.json` يسجّل مهمة يومية تحذف الألعاب الخاملة أكثر من 24 ساعة.
+
 ## الاختبارات والتكامل المستمر
 
 يعمل [GitHub Actions](.github/workflows/ci.yml) عند دمج فرع الإصدار في `main` (وعلى طلبات الدمج إليه): فحص الأنواع، واختبارات الوحدات والـ API، ثم البناء وسيناريوهات اللعب الكاملة في متصفح حقيقي. الخدمة مجانية لأن المستودع عام.

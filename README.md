@@ -93,6 +93,8 @@ Local development without a database: set `DATABASE_URL=pglite:memory` (or `pgli
 
 ## Deploy (Vercel + Neon, free tiers)
 
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/ahmad-thabet/laylat-mafia)
+
 1. Vercel: Add New > Project > import this repo. Pushes to `main` auto-deploy.
 2. Vercel project > Storage > Create > Neon (free plan). Connect it to the project so `DATABASE_URL` is injected.
 3. Add env var `CRON_SECRET` (any long random string). Optionally `NEXT_PUBLIC_APP_URL`.
