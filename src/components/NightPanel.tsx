@@ -89,7 +89,7 @@ export function NightPanel({ data, act, ask }: { data: AdminState; act: Act; ask
       <h2 className="font-bold">
         <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex min-h-12 w-full items-center justify-between gap-2 text-start font-bold">
           <span>{t("night")} {night.number}</span>
-          <span aria-hidden className="text-muted">{open ? "▾" : "▸"}</span>
+          <span aria-hidden className="inline-block text-muted rtl:-scale-x-100">{open ? "▾" : "▸"}</span>
         </button>
       </h2>
       {open && (

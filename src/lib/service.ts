@@ -596,7 +596,8 @@ export async function screenState(rawCode: string, req?: Request) {
   const night = await latestNight(db, rd.id);
   const ps = await roundPlayers(db, g, rd.id);
   const pending = night?.state === "committed";
-  const before = pending ? new Map((night!.undo as { assignments: { id: string; alive: boolean }[] }).assignments.map((a) => [a.id, a.alive])) : null;
+  const preCommit = pending ? night.undo as { phase: Game["phase"]; assignments: { id: string; alive: boolean }[] } : null;
+  const before = preCommit ? new Map(preCommit.assignments.map((a) => [a.id, a.alive])) : null;
   const aliveNow = (p: RoundPlayer) => (before ? (before.get(p.id) ?? p.alive) : p.alive);
   const alive = ps.filter(aliveNow).map((p) => ({ name: p.name, verified: vSet.has(p.id) }));
   let result: { deaths: string[]; silenced: string[] } | null = null;
@@ -618,7 +619,8 @@ export async function screenState(rawCode: string, req?: Request) {
       roles: rows.map((x) => ({ name: x.p.name, nameEn: x.r.nameEn, nameAr: x.r.nameAr, emoji: x.r.emoji, team: x.r.team, alive: x.a.alive })),
     };
   }
-  return { ...base, alive: end ? [] : alive, result: end ? null : result, end };
+  // A winning commit can end the internal phase before the storyteller announces it.
+  return { ...base, phase: preCommit?.phase ?? base.phase, alive: end ? [] : alive, result: end ? null : result, end };
 }
 
 // ---------- night log, commit, undo (v0.11) ----------

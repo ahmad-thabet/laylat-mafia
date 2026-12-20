@@ -23,6 +23,18 @@ test("8 players on separate sessions play a full game: silence, sniper, bomber, 
   await page.getByRole("button", { name: "Create game" }).click();
   await expect(page).toHaveURL(/\/en\/g\/[A-Z2-9]{4}$/);
   const url = page.url();
+  const code = new URL(url).pathname.split("/").pop()!;
+  const tokenKey = (kind: "st" | "player") => `mafia:${code}:${kind}`;
+  const authorization = async (from: Page, kind: "st" | "player") => {
+    const token = await from.evaluate((key) => localStorage.getItem(key), tokenKey(kind));
+    expect(token).toBeTruthy();
+    return { Authorization: `Bearer ${token}` };
+  };
+  const storytellerHeaders = await authorization(page, "st");
+  const nightAction = (action: "commit" | "undo") => page.request.post(`/api/games/${code}/night/${action}`, {
+    headers: storytellerHeaders,
+    data: {},
+  });
 
   const phones = new Map<string, Page>();
   for (const n of NAMES) phones.set(n, await join(browser, url, n));
@@ -88,6 +100,20 @@ test("8 players on separate sessions play a full game: silence, sniper, bomber, 
   const bomber = by("💣")[0];
   const citizen = by("citizen")[0] ?? NAMES.find((n) => !["👑", "🔪", "🤐", "🎯", "💣", "🕵️", "🩺"].includes(roleOf.get(n)!))!;
 
+  const reconnecting = phones.get(citizen)!;
+  const playerHeaders = await authorization(reconnecting, "player");
+  const playerState = async () => {
+    const response = await reconnecting.request.get(`/api/games/${code}/me`, { headers: playerHeaders });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  const beforeOffline = await playerState();
+  expect(beforeOffline.role.key).toBeTruthy();
+  expect(beforeOffline.players).toHaveLength(8);
+  for (const row of beforeOffline.players) expect(Object.keys(row).sort()).toEqual(["id", "name", "verified"]);
+  await reconnecting.context().setOffline(true);
+  await expect(reconnecting.getByText("Connection lost. Retrying...")).toBeVisible({ timeout: 15_000 });
+
   // Night script: mafia wake together, then the sniper
   await expect(page.getByText(/Mafia, wake up/)).toBeVisible();
   await expect(page.getByText("Sniper, wake up")).toBeVisible();
@@ -106,6 +132,15 @@ test("8 players on separate sessions play a full game: silence, sniper, bomber, 
   await expect(page.getByTestId("night-result")).toContainText("is silenced for the day");
   await expect(page.getByTestId("night-result")).toContainText(`${mafia1} was shot`);
   await expect(page.getByTestId("night-result")).toContainText("Mafia");
+  const duplicateCommit = await nightAction("commit");
+  expect(duplicateCommit.status()).toBe(409);
+  await reconnecting.context().setOffline(false);
+  await expect(reconnecting.getByText("Connection lost. Retrying...")).toBeHidden({ timeout: 15_000 });
+  const recovered = await playerState();
+  expect(recovered.role).toEqual(beforeOffline.role);
+  expect(recovered.players).toEqual(beforeOffline.players);
+  expect(recovered).not.toHaveProperty("night");
+  expect(recovered).not.toHaveProperty("screenCode");
   await expect(phones.get(citizen)!.getByText("You are silenced this round")).toBeVisible({ timeout: 15_000 });
   await expect(phones.get(sniper)!.getByText("You are silenced this round")).toHaveCount(0);
   // The players learn nothing about the night result beyond their own card
@@ -115,15 +150,31 @@ test("8 players on separate sessions play a full game: silence, sniper, bomber, 
   await page.getByRole("button", { name: "Undo commit" }).click();
   await page.getByRole("button", { name: "Confirm" }).click();
   await expect(rows.filter({ hasText: mafia1 }).getByRole("switch")).toHaveAttribute("aria-checked", "true", { timeout: 15_000 });
+  expect((await nightAction("undo")).status()).toBe(409);
   await page.getByRole("button", { name: "Commit" }).click();
   await page.getByRole("button", { name: "Confirm" }).click();
   await expect(rows.filter({ hasText: mafia1 }).getByRole("switch")).toHaveAttribute("aria-checked", "false", { timeout: 15_000 });
   await expect(rows.filter({ hasText: sniper }).getByRole("switch")).toHaveAttribute("aria-checked", "true");
   await expect(page.getByRole("button", { name: /Sniper shoots/ })).toBeDisabled();
   // Committed but not revealed: the TV still shows everyone and no result
-  await page.waitForTimeout(4000);
+  await tv.reload();
+  await expect(tv.getByTestId("tv-alive")).toBeVisible();
   await expect(tv.getByTestId("tv-alive").locator("li")).toHaveCount(8);
   await expect(tv.getByTestId("tv-result")).toHaveCount(0);
+  // Reload the Arabic TV view too: no staged result or private roster fields in the API or DOM.
+  await tv.goto(`/ar/screen/${screenCode}`);
+  await expect(tv.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(tv.getByTestId("tv-alive").locator("li")).toHaveCount(8);
+  await expect(tv.getByTestId("tv-result")).toHaveCount(0);
+  await expect(tv.getByTestId("tv-end")).toHaveCount(0);
+  const tvState = await (await tv.request.get(`/api/screen/${screenCode}`)).json();
+  expect(Object.keys(tvState).sort()).toEqual(["alive", "end", "phase", "result", "round", "status", "style"]);
+  expect(tvState.result).toBeNull();
+  expect(tvState.end).toBeNull();
+  for (const row of tvState.alive) expect(Object.keys(row).sort()).toEqual(["name", "verified"]);
+  await tv.goto(`/en/screen/${screenCode}`);
+  await expect(tv.getByTestId("tv-alive").locator("li")).toHaveCount(8);
+
   // Show result: the TV announces the death and the silence, nothing about saves or the detective
   await page.getByRole("button", { name: "Show result" }).click();
   await page.getByRole("button", { name: "Confirm" }).click();
@@ -131,6 +182,7 @@ test("8 players on separate sessions play a full game: silence, sniper, bomber, 
   await expect(tv.getByTestId("tv-result")).toContainText(citizen);
   await expect(tv.getByTestId("tv-result")).not.toContainText(/Mafia|saved|checked/);
   await expect(page.getByRole("button", { name: "Undo commit" })).toHaveCount(0);
+  expect((await nightAction("undo")).status()).toBe(409);
   await expect(tv.getByTestId("tv-alive").locator("li")).toHaveCount(7, { timeout: 25_000 });
   await expect(phones.get(mafia1)!.getByText("You were eliminated")).toBeVisible({ timeout: 15_000 });
   // Succession: the plain mafia takes over the killing and sees the changed card

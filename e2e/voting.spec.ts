@@ -31,7 +31,7 @@ for (const locale of ["en", "ar"] as const) {
     await expect(panel).toContainText(L("Open", "مفتوح"));
 
     // Player 1 votes for Ben, then changes to Cat.
-    const ctx = await browser.newContext({ viewport: { width: 375, height: 760 }, hasTouch: true });
+    const ctx = await browser.newContext({ viewport: rtl ? { width: 360, height: 640 } : { width: 375, height: 760 }, hasTouch: true });
     const pl = await ctx.newPage();
     await pl.addInitScript(([c, t]) => localStorage.setItem(`mafia:${c}:player`, t), [code, players[0].token]);
     await pl.goto(`/${locale}/g/${code}`);
@@ -40,7 +40,10 @@ for (const locale of ["en", "ar"] as const) {
     await card.getByRole("button", { name: /Ben/ }).click();
     await expect(card.getByRole("button", { name: /Ben/ })).toHaveAttribute("aria-pressed", "true");
     await card.getByRole("button", { name: /Cat/ }).click();
-    await expect(card.getByRole("button", { name: /Cat/ })).toHaveAttribute("aria-pressed", "true");
+    const cat = card.getByRole("button", { name: /Cat/ });
+    await cat.click();
+    await expect(cat).toHaveAttribute("aria-pressed", "true");
+    expect((await cat.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await expect(card.getByRole("button", { name: /Ben/ })).toHaveAttribute("aria-pressed", "false");
     await expect(card.getByRole("button", { name: /Abstain|امتناع/ })).toHaveCount(0); // abstain is off
     expect(await pl.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
@@ -51,7 +54,13 @@ for (const locale of ["en", "ar"] as const) {
     await expect(panel).toContainText(L("1 of 4 voted", "صوّت 1 من 4"));
     await page.screenshot({ path: `test-results/voting-storyteller-${locale}.png` });
     await panel.getByRole("button", { name: L("Close voting", "إغلاق التصويت") }).click();
-    await expect(card.getByRole("button", { name: /Cat/ })).toBeDisabled({ timeout: 15_000 });
+    await expect(cat).toBeDisabled({ timeout: 15_000 });
+    const late = await request.post(`/api/games/${code}/vote`, {
+      headers: { Authorization: `Bearer ${players[0].token}` },
+      data: { targetId: players[1].id },
+    });
+    expect(late.status()).toBe(409);
+    await expect(panel).toContainText(L("1 of 4 voted", "صوّت 1 من 4"));
     await panel.getByRole("button", { name: L("Eliminate Cat", "إقصاء Cat") }).click();
     await expect(page.locator("li", { hasText: "Cat" }).getByRole("switch")).toHaveAttribute("aria-checked", "false", { timeout: 15_000 });
     await ctx.close();

@@ -76,7 +76,7 @@ export function PlayerView({ code, token, onInvalid }: { code: string; token: st
       <div className="space-y-3 py-6" aria-busy="true" aria-label={tc("loading")}>
         <div className="skeleton h-24" />
         <div className="skeleton h-64" />
-        {error && <OfflineBanner />}
+        <OfflineBanner failed={Boolean(error)} />
       </div>
     );
   }
@@ -108,7 +108,7 @@ export function PlayerView({ code, token, onInvalid }: { code: string; token: st
   if (data.status === "lobby" || !data.role) {
     return (
       <div className="space-y-6 py-4">
-        {error && <OfflineBanner />}
+        <OfflineBanner failed={Boolean(error)} />
         <CodeBig code={data.code} label={tl("codeLabel")} />
         {data.round > 0 && data.lastWinner && (
           <p className="panel text-center font-semibold text-gold-soft">{t("resultLine", { result: result(data.lastWinner) })}</p>
@@ -123,7 +123,7 @@ export function PlayerView({ code, token, onInvalid }: { code: string; token: st
   const over = data.phase === "ended" && data.winner;
   return (
     <div className="space-y-5 py-4">
-      {error && <OfflineBanner />}
+      <OfflineBanner failed={Boolean(error)} />
       <div className="flex items-center justify-between">
         <span className={`rounded-full px-4 py-1 text-sm font-bold ${data.alive ? "bg-green-900/60 text-green-200" : "bg-red-900/60 text-red-200"}`}>
           {data.alive ? tc("alive") : tc("dead")}

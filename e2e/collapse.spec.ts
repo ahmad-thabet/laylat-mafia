@@ -6,10 +6,11 @@ for (const locale of ["en", "ar"] as const) {
     const created = await (await request.post("/api/games", { data: { storytellerName: "Host", locale } })).json();
     const code = created.code as string;
     const st = created.storytellerToken as string;
-    for (const name of ["Ann", "Ben", "Cat", "Dan"]) await request.post(`/api/games/${code}/join`, { data: { name, locale } });
-    expect((await request.post(`/api/games/${code}/admin/start`, { headers: { Authorization: `Bearer ${st}` }, data: {} })).status()).toBe(200);
+    for (const name of ["Ann", "Ben", "Cat", "Dan", "Eve", "Fay", "Gus", "Hal", "Ike"]) await request.post(`/api/games/${code}/join`, { data: { name, locale } });
+    const headers = { Authorization: `Bearer ${st}` };
+    expect((await request.post(`/api/games/${code}/admin/start`, { headers, data: {} })).status()).toBe(200);
 
-    await page.setViewportSize({ width: 375, height: 760 });
+    await page.setViewportSize(locale === "ar" ? { width: 360, height: 640 } : { width: 375, height: 760 });
     await page.addInitScript(([c, t]) => localStorage.setItem(`mafia:${c}:st`, t), [code, st]);
     await page.goto(`/${locale}/g/${code}`);
 
@@ -28,8 +29,50 @@ for (const locale of ["en", "ar"] as const) {
     await expect(script.locator("ol > li").first()).toBeVisible();
     await toggle.click();
     await expect(script.locator("ol")).toHaveCount(0);
+    const collapsedArrow = script.getByRole("button", { expanded: false }).locator("[aria-hidden]");
+    await expect(collapsedArrow).toHaveCSS("scale", L("none", "-1 1"));
     await expect(script.getByRole("button", { name: L("Switch to day", "التحويل إلى النهار") })).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-    await page.screenshot({ path: `test-results/collapse-${locale}.png` });
+    const day = script.getByRole("button", { name: L("Switch to day", "التحويل إلى النهار") });
+    const next = script.getByRole("button", { name: L("Next step", "الخطوة التالية") });
+    await expect(page.locator("html")).toHaveAttribute("dir", L("ltr", "rtl"));
+    const filter = page.getByRole("searchbox", { name: L("Filter players", "تصفية اللاعبين") });
+    const commit = log.getByRole("button", { name: L("Commit", "تثبيت"), exact: true });
+    const playerRows = page.getByRole("region", { name: L("Players", "اللاعبون"), exact: true }).locator("li");
+    for (const theme of ["dark", "light"] as const) {
+      await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
+      await expect(log).toBeVisible();
+      for (const control of [day, next]) {
+        await control.scrollIntoViewIfNeeded();
+        await expect(control).toBeInViewport();
+        const box = await control.boundingBox();
+        expect(box?.height).toBeGreaterThanOrEqual(44);
+        expect(box?.width).toBeGreaterThanOrEqual(44);
+        expect(await control.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+        await control.focus();
+        await expect(control).toBeFocused();
+      }
+      await filter.fill("Ann");
+      await expect(playerRows).toHaveCount(1);
+      await filter.clear();
+      await expect(playerRows).toHaveCount(9);
+      await commit.scrollIntoViewIfNeeded();
+      await expect(commit).toBeInViewport();
+      expect((await commit.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      await next.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `test-results/collapse-${locale}-${theme}.png` });
+    }
+    const fixture = await (await request.get(`/api/games/${code}/admin`, { headers })).json();
+    for (const { slot, actorId } of fixture.night.slots as { slot: string; actorId: string }[]) {
+      expect((await request.post(`/api/games/${code}/night/actions`, { headers, data: { slot, actorId, targetId: null } })).ok()).toBe(true);
+    }
+    await commit.click();
+    await page.getByRole("button", { name: L("Confirm", "تأكيد"), exact: true }).click();
+    for (const name of [L("Show result", "إظهار النتيجة"), L("Undo commit", "تراجع عن التثبيت")]) {
+      const control = log.getByRole("button", { name, exact: true });
+      await control.scrollIntoViewIfNeeded();
+      await expect(control).toBeInViewport();
+      expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
   });
 }

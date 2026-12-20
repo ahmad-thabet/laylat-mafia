@@ -88,6 +88,8 @@ describe("player voting (v0.21)", () => {
     a = await admin(g);
     expect(a.voting.open).toBe(false);
     expect(a.voting.active).toBe(true);
+    expect(a.voting.voted).toBe(3);
+    expect(a.voting.tally[0]).toMatchObject({ id: g.players[1].id, count: 3 });
   });
 
   it("a tie has no single leader", async () => {
@@ -110,8 +112,10 @@ describe("player voting (v0.21)", () => {
     expect((await vote(g, 0, null)).status).toBe(400);
     await settings(g, { abstain: true });
     expect((await vote(g, 0, null)).status).toBe(200);
+    expect((await vote(g, 0, null)).status).toBe(200);
     const a = await admin(g);
     expect(a.voting.abstained).toBe(1);
+    expect(a.voting.voted).toBe(1);
     expect((await me(g, 0)).voting.myVote).toBeNull();
   });
 
