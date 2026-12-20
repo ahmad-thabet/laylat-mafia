@@ -188,26 +188,45 @@ test("v0.5: Arabic Roles dialog shows automatic citizens (RTL, 375px)", async ({
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
 });
 
-test("v0.8: help page opens from the home page (AR with annotated screenshots, EN text)", async ({ page }) => {
+test("v0.8: help page opens from home and shows its screenshots in both locales and themes", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("mafia:theme", "dark"));
+  const checkTheme = async (locale: "ar" | "en", toggle: RegExp) => {
+    const alternates = page.locator(`img[src^="/help/${locale}/light/"]`);
+    await expect(alternates).toHaveCount(3);
+    for (const n of [5, 6, 12]) await page.locator(`#step-${n}-header`).click();
+    for (const n of [5, 6, 12]) {
+      await expect(page.locator(`img[src="/help/${locale}/${n}.png"]`)).toBeVisible();
+      await expect(page.locator(`img[src="/help/${locale}/light/${n}.png"]`)).toBeHidden();
+    }
+    await page.getByRole("button", { name: toggle }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    for (const n of [5, 6, 12]) {
+      const image = page.locator(`img[src="/help/${locale}/light/${n}.png"]`);
+      await expect(page.locator(`img[src="/help/${locale}/${n}.png"]`)).toBeHidden();
+      await image.scrollIntoViewIfNeeded();
+      await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(300);
+    }
+  };
   await page.goto("/ar");
   await page.getByRole("link", { name: /دليل الاستخدام/ }).click();
   await expect(page).toHaveURL(/\/ar\/help$/);
   await expect(page.getByRole("heading", { name: "دليل الاستخدام", level: 1 })).toBeVisible();
-  const imgs = page.locator("main img, img[alt]").filter({ hasNot: page.locator("svg") });
+  await expect(page.locator('img[src^="/help/ar/"]:not([src^="/help/ar/light/"])')).toHaveCount(12);
   await expect(page.getByRole("heading", { level: 3 })).toHaveCount(12);
   await page.locator("#step-1-header").click();
   const first = page.getByRole("img", { name: /البداية/ });
   await first.scrollIntoViewIfNeeded();
   await expect.poll(async () => first.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(300);
-  void imgs;
+  await checkTheme("ar", /التبديل إلى المظهر الفاتح/);
   await page.goto("/en/help");
   await expect(page.getByRole("heading", { name: "User guide", level: 1 })).toBeVisible();
-  const enImgs = page.locator('img[src^="/help/en/"]');
+  const enImgs = page.locator('img[src^="/help/en/"]:not([src^="/help/en/light/"])');
   await expect(enImgs).toHaveCount(12);
   await page.locator("#step-1-header").click();
   const enFirst = enImgs.first();
   await enFirst.scrollIntoViewIfNeeded();
   await expect.poll(async () => enFirst.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(300);
+  await checkTheme("en", /Switch to light theme/);
 });
 
 test("v0.10: Arabic roles dialog has the three sections and the mafia choices (RTL, 375px)", async ({ page }) => {
