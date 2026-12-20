@@ -289,3 +289,11 @@ body {
 @keyframes confetti-fall {
   to { transform: translateY(115vh) rotate(720deg); }
 }
+
+/* A returning TV shows where the room is without replaying the night animation. */
+.tv-night-resting {
+  background: linear-gradient(var(--color-navy), var(--color-ink) 65%);
+}
+
+.help-shot-light, html[data-theme="light"] .help-shot-dark { display: none; }
+html[data-theme="light"] .help-shot-light { display: block; }

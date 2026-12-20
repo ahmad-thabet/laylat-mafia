@@ -5,7 +5,9 @@ import { chromium, devices } from "@playwright/test";
 import { mkdirSync, readFileSync } from "node:fs";
 
 const base = process.argv[2] ?? "http://localhost:3100";
-const only = process.argv[3];
+const only = process.argv.slice(3).find((arg) => arg === "en" || arg === "ar");
+const partyOnly = process.argv.includes("--party-only");
+if (!["localhost", "127.0.0.1", "[::1]"].includes(new URL(base).hostname)) throw new Error("Use a local fixture server for help screenshots");
 const browser = await chromium.launch();
 const mk = async (opts) => {
   const c = await browser.newContext(opts);
@@ -86,6 +88,77 @@ async function annotate(page, items, noScroll = false) {
   }, boxes);
 }
 const clearAnn = (page) => page.evaluate(() => document.getElementById("ann")?.remove());
+
+// Refresh the affected guide steps in both themes, without generating unrelated profile fixtures.
+async function captureParty(locale) {
+  const m = JSON.parse(readFileSync(`src/messages/${locale}.json`, "utf8"));
+  const fixture = await browser.newContext();
+  try {
+    const api = fixture.request;
+    const create = await api.post(`${base}/api/games`, { data: { storytellerName: locale === "ar" ? "الراوي" : "Fixture host", locale } });
+    if (!create.ok()) throw new Error(`Fixture create failed: ${create.status()}`);
+    const { code, storytellerToken } = await create.json();
+    let playerToken;
+    for (const name of NAMES[locale].slice(0, 5)) {
+      const joined = await api.post(`${base}/api/games/${code}/join`, { data: { name, locale } });
+      if (!joined.ok()) throw new Error(`Fixture join failed: ${joined.status()}`);
+      playerToken = (await joined.json()).playerToken;
+    }
+    const headers = { Authorization: `Bearer ${storytellerToken}` };
+    const start = await api.post(`${base}/api/games/${code}/admin/start`, { headers, data: {} });
+    if (!start.ok()) throw new Error(`Fixture start failed: ${start.status()}`);
+    const { screenCode } = await (await api.get(`${base}/api/games/${code}/admin`, { headers })).json();
+    for (const theme of ["dark", "light"]) {
+      const out = theme === "dark" ? `public/help/${locale}` : `public/help/${locale}/light`;
+      mkdirSync(out, { recursive: true });
+      const phoneOpts = { ...ctxOpts, viewport: { width: 375, height: 1470 } };
+      const story = await browser.newContext(phoneOpts);
+      const player = await browser.newContext(ctxOpts);
+      const display = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+      try {
+        const prep = (ctx, kind, token) => ctx.addInitScript(({ theme, key, token }) => {
+          localStorage.setItem("mafia:theme", theme);
+          if (key && token) localStorage.setItem(key, token);
+        }, { theme, key: kind && `mafia:${code}:${kind}`, token });
+        await prep(story, "st", storytellerToken);
+        await prep(player, "player", playerToken);
+        await prep(display, null, null);
+        const host = await story.newPage(), p = await player.newPage(), tv = await display.newPage();
+        await host.goto(`${base}/${locale}/g/${code}`);
+        await host.getByTestId("connection-status").waitFor();
+        await host.getByTestId("night-log").waitFor();
+        await host.getByRole("region", { name: m.dash.script }).getByRole("button", { expanded: true }).click();
+        // Show the connection bar and the current dashboard, without a sticky step hiding its heading.
+        await host.screenshot({ path: `${out}/5.png` });
+        await p.goto(`${base}/${locale}/g/${code}`);
+        await p.locator(".card-inner").waitFor();
+        await p.locator(".card-inner").click();
+        await p.locator('.card-inner[data-revealed="true"]').waitFor();
+        await p.waitForTimeout(700); // Let the card flip finish before capturing.
+        const label = LABELS[locale][6];
+        await annotate(p, [[p.locator(".card-inner"), label[0]], [p.getByText(m.common.alive, { exact: true }).first(), label[1]]], true);
+        await p.screenshot({ path: `${out}/6.png` });
+        await tv.goto(`${base}/${locale}/screen/${screenCode}`);
+        await tv.getByTestId("tv-alive").waitFor();
+        await tv.getByTestId("tv-sound-gate").waitFor();
+        await tv.screenshot({ path: `${out}/12.png` });
+      } finally {
+        await Promise.all([story.close(), player.close(), display.close()]);
+      }
+    }
+  } finally {
+    await fixture.close();
+  }
+}
+
+if (partyOnly) {
+  try {
+    for (const locale of ["ar", "en"]) if (!only || only === locale) await captureParty(locale);
+  } finally {
+    await browser.close();
+  }
+  process.exit(0);
+}
 
 for (const L of ["ar", "en"]) {
   if (only && only !== L) continue;

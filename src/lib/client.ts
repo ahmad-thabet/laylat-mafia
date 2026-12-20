@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
 
 export class ApiClientError extends Error {
@@ -74,6 +74,19 @@ export function vibrate(pattern: number | number[]) {
   }
 }
 
+export const STALE_GAME_MS = 10_000;
+
+/** Bound reads so a broken Wi-Fi link doesn't keep a live status indefinitely. */
+export async function pollFetch(input: string, init: RequestInit = {}) {
+  const ctrl = new AbortController();
+  const timeout = setTimeout(() => ctrl.abort(), 4500);
+  try {
+    return await fetch(input, { ...init, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 /**
  * Poll a versioned endpoint every 2.5 s. The last seen version is sent as ?v=,
  * the server answers 304 when nothing changed and we keep the cached data.
@@ -81,21 +94,26 @@ export function vibrate(pattern: number | number[]) {
  */
 export function usePolled<T extends { version: number }>(url: string | null, token: string | null) {
   const cache = useRef<T | null>(null);
+  const [lastSuccessAt, setLastSuccessAt] = useState<number | null>(null);
   const swr = useSWR<T>(
     url && token ? [url, token] : null,
     async ([u, t]: [string, string]) => {
       const v = cache.current?.version;
-      const res = await fetch(v !== undefined ? `${u}?v=${v}` : u, {
+      const res = await pollFetch(v !== undefined ? `${u}?v=${v}` : u, {
         headers: { Authorization: `Bearer ${t}` },
         cache: "no-store",
       });
-      if (res.status === 304 && cache.current) return cache.current;
+      if (res.status === 304 && cache.current) {
+        setLastSuccessAt(Date.now());
+        return cache.current;
+      }
       if (!res.ok) {
         const j = await res.json().catch(() => null);
         throw new ApiClientError(res.status, j?.error?.code ?? "INTERNAL", j?.error?.message ?? "Request failed");
       }
       const data = (await res.json()) as T;
       cache.current = data;
+      setLastSuccessAt(Date.now());
       return data;
     },
     {
@@ -116,5 +134,5 @@ export function usePolled<T extends { version: number }>(url: string | null, tok
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [mutate]);
-  return swr;
+  return { ...swr, lastSuccessAt };
 }

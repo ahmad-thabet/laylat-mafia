@@ -25,6 +25,7 @@ import {
   generateCode,
   generateScreenCode,
   isValidScreenCode,
+  normalizeScreenCode,
   isValidCode,
   MAX_PLAYERS,
   MAX_ROLES,
@@ -568,7 +569,7 @@ function screenLimit(code: string, limit = 600) {
  * A wrong code and an ended game are the same 404.
  */
 export async function screenState(rawCode: string, req?: Request) {
-  const code = rawCode.trim().toUpperCase();
+  const code = normalizeScreenCode(rawCode);
   const notFound = new ApiError(404, "SCREEN_NOT_FOUND", "Screen not found");
   const ip = req ? (req.headers.get("x-forwarded-for") ?? "local").split(",")[0].trim() || "local" : null;
   const miss = () => {

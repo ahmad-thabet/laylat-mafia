@@ -40,7 +40,7 @@ export const games = pgTable(
     winner: winnerEnum("winner"),
     version: integer("version").notNull().default(0),
     sniperShots: integer("sniper_shots").notNull().default(1),
-    screenCode: varchar("screen_code", { length: 6 }).unique(),
+    screenCode: varchar("screen_code", { length: 10 }).unique(),
     screenVersion: integer("screen_version").notNull().default(0),
     /** v0.24: TV scenes and sounds style picked by the storyteller. */
     screenStyle: varchar("screen_style", { length: 16 }).notNull().default("calm"),

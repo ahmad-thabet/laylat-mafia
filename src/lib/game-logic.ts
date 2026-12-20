@@ -462,14 +462,21 @@ export function activeWakeGroups(order: WakeGroup[], alivePresent: Set<string>):
 
 // ---------- v0.12: TV screen ----------
 
-export const SCREEN_CODE_LENGTH = 6;
+export const SCREEN_CODE_LENGTH = 10;
+const LEGACY_SCREEN_CODE_LENGTH = 6;
 
 export function generateScreenCode(): string {
   let out = "";
-  for (let i = 0; i < SCREEN_CODE_LENGTH; i++) out += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
+  for (let i = 0; i < SCREEN_CODE_LENGTH; i++) out += String(randomInt(10));
   return out;
 }
 
+/** Keep leading zeroes and accept Arabic and Persian keyboard digits as well as ASCII. */
+export function normalizeScreenCode(input: string): string {
+  return input.replace(/[\s\u061c\u200e\u200f]/g, "").replace(/[٠-٩۰-۹]/g, (c) => String(c.charCodeAt(0) & 15)).toUpperCase();
+}
+
 export function isValidScreenCode(code: string): boolean {
-  return code.length === SCREEN_CODE_LENGTH && [...code].every((c) => CODE_ALPHABET.includes(c));
+  if (code.length === SCREEN_CODE_LENGTH) return /^[0-9]+$/.test(code);
+  return code.length === LEGACY_SCREEN_CODE_LENGTH && [...code].every((c) => CODE_ALPHABET.includes(c));
 }

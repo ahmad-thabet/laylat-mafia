@@ -1,8 +1,8 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
-import { apiFetch, ApiClientError, usePolled } from "@/lib/client";
+import { apiFetch, ApiClientError, STALE_GAME_MS, usePolled } from "@/lib/client";
 import { useErrorText, useResultLabel } from "@/lib/use-error";
 import { MIN_PLAYERS_HARD, MIN_PLAYERS_RECOMMENDED } from "@/lib/game-logic";
 import { roleName, type AdminPlayer, type AdminState, type RoleCard } from "@/lib/types";
@@ -10,7 +10,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { RemoveDialog } from "./RemoveDialog";
 import { CodeBig, QRPanel } from "./QRPanel";
 import { VotingPanel, VotingSettings } from "./Voting";
-import { OfflineBanner, PlayerList, VerifiedBadge } from "./common";
+import { ConnectionStatus, PlayerList, VerifiedBadge } from "./common";
 import { RoleManager } from "./RoleManager";
 import { ScreenPanel } from "./ScreenPanel";
 import { NightPanel, WakeOrderEditor, wakeLabel } from "./NightPanel";
@@ -20,10 +20,13 @@ type Confirm = { message: string; danger?: boolean; run: () => void } | null;
 export function StorytellerView({ code, token, onInvalid }: { code: string; token: string; onInvalid: () => void }) {
   const tc = useTranslations("common");
   const errText = useErrorText();
-  const { data, error, mutate } = usePolled<AdminState>(`/api/games/${code}/admin`, token);
+  const { data, error, mutate, lastSuccessAt } = usePolled<AdminState>(`/api/games/${code}/admin`, token);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const pollHealth = useRef({ lastSuccessAt, failed: Boolean(error) });
+  pollHealth.current = { lastSuccessAt, failed: Boolean(error) };
+  const refreshConnection = () => { void mutate().catch(() => {}); };
 
   useEffect(() => {
     if (error instanceof ApiClientError && (error.status === 401 || error.code === "GAME_NOT_FOUND")) onInvalid();
@@ -32,6 +35,11 @@ export function StorytellerView({ code, token, onInvalid }: { code: string; toke
   const act = useCallback(
     async (path: string, body?: unknown, method = "POST") => {
       setActionError(null);
+      const health = pollHealth.current;
+      if (path === "/night/commit" && (!navigator.onLine || health.failed || !health.lastSuccessAt || Date.now() - health.lastSuccessAt > STALE_GAME_MS)) {
+        setActionError(tc("staleCommit"));
+        return false;
+      }
       try {
         await apiFetch(path.startsWith("/") ? `/api/games/${code}${path}` : `/api/games/${code}/admin/${path}`, { method, token, body: body ?? {} });
         await mutate();
@@ -41,7 +49,7 @@ export function StorytellerView({ code, token, onInvalid }: { code: string; toke
         return false;
       }
     },
-    [code, token, mutate, errText],
+    [code, token, mutate, errText, tc],
   );
 
   if (!data) {
@@ -49,7 +57,7 @@ export function StorytellerView({ code, token, onInvalid }: { code: string; toke
       <div className="space-y-3 py-6" aria-busy="true" aria-label={tc("loading")}>
         <div className="skeleton h-24" />
         <div className="skeleton h-48" />
-        <OfflineBanner failed={Boolean(error)} />
+        <ConnectionStatus failed={Boolean(error)} lastSuccessAt={lastSuccessAt} refresh={refreshConnection} />
       </div>
     );
   }
@@ -58,7 +66,7 @@ export function StorytellerView({ code, token, onInvalid }: { code: string; toke
 
   return (
     <div className="space-y-5 py-3">
-      <OfflineBanner failed={Boolean(error)} />
+      <ConnectionStatus failed={Boolean(error)} lastSuccessAt={lastSuccessAt} refresh={refreshConnection} />
       {actionError && (
         <p role="alert" className="rounded-xl bg-red-900/60 px-4 py-2 text-red-100">
           {actionError}

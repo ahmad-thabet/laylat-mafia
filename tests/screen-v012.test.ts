@@ -10,7 +10,8 @@ import { POST as commitPost } from "@/app/api/games/[code]/night/commit/route";
 import { POST as undoPost } from "@/app/api/games/[code]/night/undo/route";
 import { POST as startPost } from "@/app/api/games/[code]/admin/start/route";
 import { POST as phasePost } from "@/app/api/games/[code]/admin/phase/route";
-import { getDb } from "@/db";
+import { getDb, schema } from "@/db";
+import { eq } from "drizzle-orm";
 import { GET as screenGet } from "@/app/api/screen/[code]/route";
 import { POST as revealPost } from "@/app/api/games/[code]/night/reveal/route";
 import { POST as regenPost } from "@/app/api/games/[code]/screen/regenerate/route";
@@ -93,10 +94,22 @@ async function fullLog(g: G, c: Awaited<ReturnType<typeof cast9>>, over: Record<
 }
 
 describe("TV screen", () => {
-  it("every game gets a 6-character screen code from the safe alphabet", async () => {
+  it("new games get a numbers-only 10-digit screen code", async () => {
     const g = await game();
     const a = await admin(g);
-    expect(a.screenCode).toMatch(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/);
+    expect(a.screenCode).toMatch(/^[0-9]{10}$/);
+  });
+
+  it("existing six-character screen links still work and regeneration issues ten digits", async () => {
+    const g = await game();
+    const db = await getDb();
+    await db.update(schema.games).set({ screenCode: "ALB234" }).where(eq(schema.games.code, g.code));
+    expect((await screen("ALB234")).status).toBe(200);
+    expect((await call(regenPost as Handler, g.code, { method: "POST", token: g.st })).status).toBe(200);
+    const next = (await admin(g)).screenCode;
+    expect(next).toMatch(/^[0-9]{10}$/);
+    expect((await screen(next)).status).toBe(200);
+    expect((await screen("ALB234")).status).toBe(404);
   });
 
   it("lobby: names only, then alive names only after the start", async () => {

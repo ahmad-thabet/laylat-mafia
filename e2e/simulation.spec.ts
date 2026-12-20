@@ -60,7 +60,7 @@ test("8 players on separate sessions play a full game: silence, sniper, bomber, 
   // The TV: its own browser context at 1920x1080, opened with the screen code
   await page.getByTestId("screen-panel").locator("summary").click();
   const screenCode = (await page.getByTestId("screen-code").innerText()).trim();
-  expect(screenCode).toMatch(/^[A-Z2-9]{6}$/);
+  expect(screenCode).toMatch(/^[0-9]{10}$/);
   const tvCtx = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
   const tv = await tvCtx.newPage();
   await tv.goto(`/en/screen/${screenCode}`);

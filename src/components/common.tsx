@@ -1,5 +1,5 @@
 "use client";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useState, useSyncExternalStore } from "react";
 
 function subscribeOnline(onChange: () => void) {
@@ -17,14 +17,25 @@ export function useBrowserOnline() {
   return useSyncExternalStore(subscribeOnline, readOnline, readServerOnline);
 }
 
-export function OfflineBanner({ failed }: { failed: boolean }) {
+export function ConnectionStatus({ failed, lastSuccessAt, refresh }: {
+  failed: boolean;
+  lastSuccessAt: number | null;
+  refresh?: () => void;
+}) {
   const t = useTranslations("common");
+  const format = useFormatter();
   const online = useBrowserOnline();
-  // SWR suspends polling while the browser is offline, so it may never report a fetch error.
-  if (online && !failed) return null;
+  const state = !online ? "offline" : failed || !lastSuccessAt ? "reconnecting" : "live";
   return (
-    <div role="status" className="rounded-xl bg-amber-900/70 px-4 py-2 text-center text-sm text-amber-100">
-      {t("offline")}
+    <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
+      <span role="status" data-testid="connection-status" data-status={state}
+        className={`rounded-full border border-line px-3 py-1 font-semibold ${state === "live" ? "bg-panel" : "bg-amber-900/70 text-amber-100"}`}>
+        {t(state === "offline" ? "offline" : state)}
+      </span>
+      {refresh && lastSuccessAt && (
+        <span>{t("lastUpdated", { time: format.dateTime(lastSuccessAt, { hour: "numeric", minute: "2-digit", second: "2-digit" }) })}</span>
+      )}
+      {refresh && <button type="button" className="btn btn-ghost ms-auto px-3 text-sm" onClick={refresh} disabled={!online}>{t("refresh")}</button>}
     </div>
   );
 }
