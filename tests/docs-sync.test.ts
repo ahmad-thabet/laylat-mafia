@@ -9,6 +9,7 @@ describe("docs stay in sync with the app", () => {
     for (const [lang, d] of [["en", en], ["ar", ar]] as const) {
       d.help.steps.forEach((_, i) => expect(existsSync(`public/help/${lang}/${i + 1}.png`), `${lang} ${i + 1}.png`).toBe(true));
       expect(existsSync(`public/help/${lang}/${d.help.steps.length + 1}.png`)).toBe(false);
+      for (const step of [5, 6, 12]) expect(existsSync(`public/help/${lang}/light/${step}.png`)).toBe(true);
     }
   });
   it("READMEs state the right step count and describe the TV screen", () => {

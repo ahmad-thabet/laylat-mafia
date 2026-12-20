@@ -1,0 +1,1 @@
+ALTER TABLE "games" ALTER COLUMN "screen_code" SET DATA TYPE varchar(10);

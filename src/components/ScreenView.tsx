@@ -3,68 +3,65 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import type { ScreenState } from "@/lib/types";
-import { VerifiedBadge } from "./common";
+import { isValidScreenCode, normalizeScreenCode, SCREEN_CODE_LENGTH } from "@/lib/game-logic";
+import { pollFetch } from "@/lib/client";
+import { ConnectionStatus, VerifiedBadge } from "./common";
 
 const POLL_MS = 3000;
 const OVERLAY_MS = 15000;
 const NIGHT_MS = 6000;
 const DAWN_MS = 3000;
 const HEARTBEAT_MS = 3200;
-const SOUND_NAMES = ["night", "dawn", "heartbeat", "reveal", "safe", "win"] as const;
-type SoundName = (typeof SOUND_NAMES)[number];
+type SoundName = "night" | "dawn" | "heartbeat" | "reveal" | "safe" | "win";
 
-/** Lazy HTMLAudio pool. Browsers block sound until a tap, so everything starts locked. */
+/** Reuse the audio element that was enabled by the tap, including after style changes. */
 function useTvSounds(style: "calm" | "fun") {
-  const pool = useRef(new Map<string, HTMLAudioElement>());
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const op = useRef(0);
   const [unlocked, setUnlocked] = useState(false);
   const [muted, setMuted] = useState(false);
   const [volume, setVolume] = useState(0.8);
-  const stateRef = useRef({ unlocked: false, muted: false, volume: 0.8, style });
+  const stateRef = useRef({ unlocked, muted, volume, style });
   stateRef.current = { unlocked, muted, volume, style };
 
-  const element = useCallback((name: SoundName) => {
-    const s = stateRef.current.style;
-    const key = `${s}:${name}`;
-    let a = pool.current.get(key);
-    if (!a) {
-      a = new Audio(name === "heartbeat" ? "/sounds/heartbeat.wav" : `/sounds/${s}/${name}.wav`);
-      a.preload = "auto";
-      pool.current.set(key, a);
+  const unlock = useCallback(async () => {
+    const gesture = ++op.current;
+    const a = audio.current ?? (audio.current = new Audio());
+    a.src = "/sounds/heartbeat.wav";
+    a.muted = true;
+    try {
+      await a.play();
+      if (gesture !== op.current) return;
+      a.pause();
+      a.currentTime = 0;
+      a.muted = stateRef.current.muted;
+      setUnlocked(true);
+    } catch {
+      if (gesture === op.current) setUnlocked(false);
     }
-    return a;
   }, []);
 
-  const unlock = useCallback(() => {
-    // Play+pause each file inside the tap so later programmatic plays are allowed.
-    for (const name of SOUND_NAMES) {
-      const a = element(name);
-      a.muted = true;
-      void a
-        .play()
-        .then(() => {
-          a.pause();
-          a.currentTime = 0;
-          a.muted = false;
-        })
-        .catch(() => {
-          a.muted = false;
-        });
+  const play = useCallback((name: SoundName) => {
+    const { unlocked: enabled, muted: silent, volume: level, style: soundStyle } = stateRef.current;
+    const a = audio.current;
+    if (!a || !enabled || silent || document.hidden) return;
+    const request = ++op.current;
+    const src = name === "heartbeat" ? "/sounds/heartbeat.wav" : `/sounds/${soundStyle}/${name}.wav`;
+    if (!a.src.endsWith(src)) a.src = src;
+    else a.currentTime = 0;
+    a.volume = level;
+    void a.play().catch(() => {
+      if (request === op.current) setUnlocked(false);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (audio.current) {
+      audio.current.muted = muted;
+      audio.current.volume = volume;
     }
-    setUnlocked(true);
-  }, [element]);
-
-  const play = useCallback(
-    (name: SoundName) => {
-      const { unlocked: u, muted: m, volume: v } = stateRef.current;
-      if (!u || m) return;
-      const a = element(name);
-      a.volume = v;
-      a.currentTime = 0;
-      void a.play().catch(() => {});
-    },
-    [element],
-  );
-
+  }, [muted, volume]);
+  useEffect(() => () => { op.current++; audio.current?.pause(); }, []);
   return { unlocked, unlock, play, muted, setMuted, volume, setVolume };
 }
 
@@ -124,6 +121,8 @@ export function ScreenEntry() {
   const t = useTranslations("screen");
   const router = useRouter();
   const [code, setCode] = useState("");
+  const [legacy, setLegacy] = useState(false);
+  const valid = isValidScreenCode(code) && (legacy || code.length === SCREEN_CODE_LENGTH);
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 p-6">
       <h1 className="text-3xl font-black text-gold-soft">{t("enterTitle")}</h1>
@@ -131,7 +130,7 @@ export function ScreenEntry() {
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (code.length === 6) router.push(`/screen/${code}`);
+          if (valid) router.push(`/screen/${code}`);
         }}
       >
         <label className="block space-y-1">
@@ -140,12 +139,17 @@ export function ScreenEntry() {
             dir="ltr"
             className="w-full rounded-xl border border-line bg-navy px-3 py-3 text-center text-3xl font-black uppercase tracking-[0.2em]"
             value={code}
-            maxLength={6}
-            autoCapitalize="characters"
-            onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+            inputMode={legacy ? "text" : "numeric"}
+            autoCapitalize={legacy ? "characters" : "none"}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(e) => setCode(normalizeScreenCode(e.target.value).replace(legacy ? /[^A-Z0-9]/g : /[^0-9]/g, "").slice(0, SCREEN_CODE_LENGTH))}
           />
         </label>
-        <button type="submit" className="btn btn-gold w-full" disabled={code.length !== 6}>{t("enterGo")}</button>
+        <button type="submit" className="btn btn-gold w-full" disabled={!valid}>{t("enterGo")}</button>
+        <button type="button" className="btn btn-ghost w-full" onClick={() => { setLegacy(!legacy); setCode(""); }}>
+          {t(legacy ? "useNumeric" : "useLegacy")}
+        </button>
       </form>
     </main>
   );
@@ -159,9 +163,11 @@ export function ScreenView({ code }: { code: string }) {
   const [state, setState] = useState<ScreenState | null>(null);
   const [missing, setMissing] = useState(false);
   const [offline, setOffline] = useState(false);
+  const [lastSuccessAt, setLastSuccessAt] = useState<number | null>(null);
   const etag = useRef<string | null>(null);
   const [overlayKey, setOverlayKey] = useState<string | null>(null);
   const seen = useRef<string | null>(null);
+  const sawSnapshot = useRef(false);
   const style = state?.style ?? "calm";
   const sounds = useTvSounds(style);
   const isReduced = useReducedMotion();
@@ -170,7 +176,7 @@ export function ScreenView({ code }: { code: string }) {
   const [nightKey, setNightKey] = useState<string | null>(null);
   const [seqStep, setSeqStep] = useState<0 | 1 | 2>(0);
   const prevPhase = useRef<string | null>(null);
-  const winPlayed = useRef(false);
+  const winPlayed = useRef<number | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   const later = (ms: number, fn: () => void) => timers.current.push(setTimeout(fn, ms));
@@ -180,18 +186,22 @@ export function ScreenView({ code }: { code: string }) {
     let timer: ReturnType<typeof setTimeout>;
     const tick = async () => {
       try {
-        const res = await fetch(`/api/screen/${code}`, {
+        const res = await pollFetch(`/api/screen/${encodeURIComponent(code)}`, {
           cache: "no-store",
           headers: etag.current ? { "If-None-Match": etag.current } : {},
         });
         if (stop) return;
         if (res.status === 404) setMissing(true);
         else if (res.status === 200) {
+          const view = (await res.json()) as ScreenState;
+          if (stop) return;
           etag.current = res.headers.get("etag");
-          setState((await res.json()) as ScreenState);
+          setState(view);
           setMissing(false);
         }
-        setOffline(res.status >= 500);
+        const received = res.status === 200 || res.status === 304;
+        setOffline(!received);
+        if (received) setLastSuccessAt(Date.now());
       } catch {
         if (!stop) setOffline(true);
       }
@@ -221,13 +231,19 @@ export function ScreenView({ code }: { code: string }) {
 
   // Dawn -> heartbeat -> result sequence.
   useEffect(() => {
-    if (!state?.result) return;
+    if (!state) return;
+    const initial = !sawSnapshot.current;
+    sawSnapshot.current = true;
+    if (!state.result) {
+      seen.current = null;
+      return;
+    }
     const key = `${state.round}:${state.result.deaths.join(",")}:${state.result.silenced.join(",")}`;
     if (seen.current === key) return;
     seen.current = key;
     const hit: SoundName = state.result.deaths.length > 0 ? "reveal" : "safe";
-    if (isReduced()) {
-      showResult(key, hit);
+    if (initial || isReduced()) {
+      showResult(key, initial ? null : hit);
       return;
     }
     setSeqStep(1);
@@ -243,16 +259,16 @@ export function ScreenView({ code }: { code: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
 
-  const showResult = (key: string, hit: SoundName) => {
-    sounds.play(hit);
+  const showResult = (key: string, hit: SoundName | null) => {
+    if (hit) sounds.play(hit);
     setOverlayKey(key);
     later(OVERLAY_MS, () => setOverlayKey((k) => (k === key ? null : k)));
   };
 
   // Win fanfare, once per game.
   useEffect(() => {
-    if (!state?.end || winPlayed.current) return;
-    winPlayed.current = true;
+    if (!state?.end || winPlayed.current === state.round) return;
+    winPlayed.current = state.round;
     sounds.play("win");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state?.end]);
@@ -264,14 +280,19 @@ export function ScreenView({ code }: { code: string }) {
       </main>
     );
   }
-  if (!state) return <main className="grid min-h-dvh place-items-center text-3xl text-muted">{tc("loading")}</main>;
+  if (!state) return (
+    <main className="grid min-h-dvh content-center justify-items-center gap-3 text-3xl text-muted">
+      {tc("loading")}
+      <ConnectionStatus failed={offline} lastSuccessAt={lastSuccessAt} />
+    </main>
+  );
 
   const winText = state.end?.winner === "mafia" ? t("winMafia") : state.end?.winner === "citizens" ? t("winCitizens") : t("winNone");
   const tile = "grid place-items-center rounded-2xl border border-line bg-panel px-6 py-5 text-center text-4xl font-bold leading-snug break-words";
 
   return (
-    <main className="relative min-h-dvh overflow-x-hidden p-10" data-testid="tv">
-      {offline && <p className="fixed end-6 top-4 rounded-full bg-red-900/80 px-4 py-1 text-lg">{t("offline")}</p>}
+    <main className={`relative min-h-dvh overflow-x-hidden p-4 sm:p-10 ${state.phase === "night" && !state.result && !state.end ? "tv-night-resting" : ""}`} data-testid="tv" data-public-phase={state.phase}>
+      <div className="mb-4 flex justify-end"><ConnectionStatus failed={offline} lastSuccessAt={lastSuccessAt} /></div>
       {state.end ? (
         <div data-testid="tv-end" className="space-y-8">
           <h1 className="text-center text-8xl font-black text-gold-soft">{winText}</h1>
@@ -361,12 +382,12 @@ export function ScreenView({ code }: { code: string }) {
           type="button"
           data-testid="tv-sound-gate"
           onClick={sounds.unlock}
-          className="fixed bottom-6 left-1/2 z-40 -translate-x-1/2 rounded-full border border-gold/60 bg-panel/95 px-6 py-3 text-2xl font-bold text-gold-soft shadow-lg"
+          className="fixed bottom-6 start-1/2 z-[60] -translate-x-1/2 rtl:translate-x-1/2 rounded-full border border-gold/60 bg-panel/95 px-6 py-3 text-2xl font-bold text-gold-soft shadow-lg"
         >
           🔊 {t("enableSound")}
         </button>
       ) : (
-        <div className="fixed bottom-6 end-6 z-40 flex items-center gap-3 rounded-full border border-line bg-panel/95 px-4 py-2 shadow-lg">
+        <div className="fixed bottom-6 end-6 z-[60] flex items-center gap-3 rounded-full border border-line bg-panel/95 px-4 py-2 shadow-lg">
           <button
             type="button"
             data-testid="tv-mute"

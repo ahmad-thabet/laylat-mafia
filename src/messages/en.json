@@ -40,7 +40,12 @@
       "mafia": "Mafia",
       "citizens": "Citizens"
     },
-    "verified": "Verified"
+    "verified": "Verified",
+    "live": "Live",
+    "reconnecting": "Reconnecting…",
+    "lastUpdated": "Last updated: {time}",
+    "refresh": "Refresh",
+    "staleCommit": "The game state may be out of date. Refresh after reconnecting before committing the night."
   },
   "home": {
     "codePlaceholder": "Game code",
@@ -536,7 +541,7 @@
       },
       {
         "title": "5. The Storyteller dashboard",
-        "text": "After the start the Storyteller sees everyone's role and runs the round. Tap the night log or script title to fold or unfold it. The day / night and Next step buttons stay visible. With more than 8 players a name search and All / Alive / Eliminated filters appear. If voting is on, start and close it here, see who voted for whom, and eliminate the leader with one tap. A tie eliminates nobody.",
+        "text": "After the start the Storyteller sees everyone's role and runs the round. Tap the night log or script title to fold or unfold it. The day / night and Next step buttons stay visible. With more than 8 players a name search and All / Alive / Eliminated filters appear. If voting is on, start and close it here, see who voted for whom, and eliminate the leader with one tap. A tie eliminates nobody. Check the connection status and last update above the dashboard. If your connection drops, reconnect and tap Refresh before trying to commit again.",
         "points": [
           "The night log: one card per wake group, in order. Pick a target for each acting player, or Skip.",
           "The script: read it aloud step by step and press Next step.",
@@ -548,7 +553,7 @@
       },
       {
         "title": "6. The player card",
-        "text": "Each player sees their secret card on their own phone only. If voting is on, a voting card lists the alive players. Tap one to vote and change it until the Storyteller closes voting. You see counts only, never who voted for whom.",
+        "text": "Each player sees their secret card on their own phone only. If voting is on, a voting card lists the alive players. Tap one to vote and change it until the Storyteller closes voting. You see counts only, never who voted for whom. If Wi-Fi drops, reopen the same game link in the same browser to keep your place. The code alone does not restore your role on a different browser.",
         "points": [
           "Tap the card to reveal your role. It hides again after a few seconds.",
           "An Alive or Eliminated badge shows at the top.",
@@ -607,9 +612,9 @@
       },
       {
         "title": "12. The TV screen",
-        "text": "A big screen for the whole room: alive players, the night result and the final roles, now with short scenes and sounds (night, dawn, the reveal and the win). The storyteller picks a calm or an over-the-top style. Tap the screen once for sound; mute and volume sit in the corner. It shows no secrets.",
+        "text": "A big screen for the whole room: alive players, the night result and the final roles, now with short scenes and sounds (night, dawn, the reveal and the win). The storyteller picks a calm or an over-the-top style. Tap the screen once for sound; mute and volume sit in the corner. It shows no secrets. After a refresh the TV restores the current public view quietly. If sound is blocked, tap the sound prompt again.",
         "points": [
-          "On the Storyteller phone open TV screen. It shows a 6-character screen code and a QR code. Open the link or type the code on the TV page. Several screens can be open.",
+          "On the Storyteller phone open TV screen. Enter its ten-digit code or open the QR link. Older codes still work using the entry option for codes with letters.",
           "The screen lists the alive players and the round number. It refreshes by itself every few seconds.",
           "After the Commit, press Show result: the TV shows who is out and who is silenced, as a full-screen message. It never shows saves, who the doctor protected or the detective answer.",
           "Roles stay hidden. When the game is won, the TV shows the winner and everyone's role.",
@@ -652,7 +657,9 @@
     "sceneDawn": "The town wakes up…",
     "styleLabel": "Screen scenes and sounds",
     "styleCalm": "Calm",
-    "styleFun": "Over the top"
+    "styleFun": "Over the top",
+    "useLegacy": "Enter an older code with letters",
+    "useNumeric": "Enter a numbers-only code"
   },
   "removal": {
     "title": "Remove {name} from the game?",
@@ -755,6 +762,13 @@
     "link": "📰 What's new",
     "githubNote": "Full notes on GitHub",
     "items": [
+      {
+        "version": "0.25.0",
+        "date": "20 Dec 2026",
+        "title": "Run the Party",
+        "summary": "A connection indicator, storyteller refresh and a safer night commit help when Wi-Fi drops. The TV restores its public view quietly after refresh, and new screen codes use ten digits. Older QR links still work.",
+        "points": []
+      },
       {
         "version": "0.24.1",
         "date": "20 Dec 2026",

@@ -6,7 +6,11 @@ for (const locale of ["en", "ar"] as const) {
     const created = await (await request.post("/api/games", { data: { storytellerName: "Host", locale } })).json();
     const code = created.code as string;
     const st = created.storytellerToken as string;
-    for (const name of ["Ann", "Ben", "Cat", "Dan", "Eve", "Fay", "Gus", "Hal", "Ike"]) await request.post(`/api/games/${code}/join`, { data: { name, locale } });
+    const names = ["Ann", "Ben", "Cat", "Dan", "Eve", "Fay", "Gus", "Hal", "Ike"];
+    if (locale === "ar") names.push(...Array.from({ length: 11 }, (_, i) => `لاعب ${i + 1}`));
+    const join = (name: string) => request.post(`/api/games/${code}/join`, { data: { name, locale } });
+    for (const name of names.slice(0, -2)) expect((await join(name)).ok()).toBe(true);
+    expect((await Promise.all(names.slice(-2).map(join))).every((res) => res.ok())).toBe(true);
     const headers = { Authorization: `Bearer ${st}` };
     expect((await request.post(`/api/games/${code}/admin/start`, { headers, data: {} })).status()).toBe(200);
 
@@ -36,6 +40,12 @@ for (const locale of ["en", "ar"] as const) {
     const next = script.getByRole("button", { name: L("Next step", "الخطوة التالية") });
     await expect(page.locator("html")).toHaveAttribute("dir", L("ltr", "rtl"));
     const filter = page.getByRole("searchbox", { name: L("Filter players", "تصفية اللاعبين") });
+    const connection = page.getByTestId("connection-status");
+    await expect(connection).toHaveAttribute("data-status", "live");
+    const refresh = page.getByRole("button", { name: L("Refresh", "تحديث"), exact: true });
+    const refreshed = page.waitForResponse((r) => r.url().includes(`/api/games/${code}/admin`) && [200, 304].includes(r.status()));
+    await refresh.click();
+    await refreshed;
     const commit = log.getByRole("button", { name: L("Commit", "تثبيت"), exact: true });
     const playerRows = page.getByRole("region", { name: L("Players", "اللاعبون"), exact: true }).locator("li");
     for (const theme of ["dark", "light"] as const) {
@@ -54,7 +64,7 @@ for (const locale of ["en", "ar"] as const) {
       await filter.fill("Ann");
       await expect(playerRows).toHaveCount(1);
       await filter.clear();
-      await expect(playerRows).toHaveCount(9);
+      await expect(playerRows).toHaveCount(names.length);
       await commit.scrollIntoViewIfNeeded();
       await expect(commit).toBeInViewport();
       expect((await commit.boundingBox())?.height).toBeGreaterThanOrEqual(44);
@@ -66,6 +76,15 @@ for (const locale of ["en", "ar"] as const) {
     for (const { slot, actorId } of fixture.night.slots as { slot: string; actorId: string }[]) {
       expect((await request.post(`/api/games/${code}/night/actions`, { headers, data: { slot, actorId, targetId: null } })).ok()).toBe(true);
     }
+    await commit.click();
+    await page.context().setOffline(true);
+    await expect(connection).toHaveAttribute("data-status", "offline");
+    await page.getByRole("button", { name: L("Confirm", "تأكيد"), exact: true }).click();
+    await expect(page.getByRole("alert").filter({ hasText: L("The game state may be out of date", "قد لا تكون حالة اللعبة محدّثة") })).toContainText(L("The game state may be out of date", "قد لا تكون حالة اللعبة محدّثة"));
+    expect((await (await request.get(`/api/games/${code}/admin`, { headers })).json()).night.state).toBe("open");
+    await page.context().setOffline(false);
+    await refresh.click();
+    await expect(connection).toHaveAttribute("data-status", "live");
     await commit.click();
     await page.getByRole("button", { name: L("Confirm", "تأكيد"), exact: true }).click();
     for (const name of [L("Show result", "إظهار النتيجة"), L("Undo commit", "تراجع عن التثبيت")]) {

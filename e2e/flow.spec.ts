@@ -280,11 +280,15 @@ test("v0.12: TV screen at 1920x1080 opens with the screen code and shows only na
   await expect(page.getByRole("list").first()).toContainText("عمر", { timeout: 15_000 });
   await page.getByTestId("screen-panel").locator("summary").click();
   const code = (await page.getByTestId("screen-code").innerText()).trim();
+  await expect(page.getByTestId("screen-panel").getByRole("link")).toHaveAttribute("href", new RegExp(`/ar/screen/${code}$`));
   const tvCtx = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
   const tv = await tvCtx.newPage();
   // the entry page opens the screen from the code
   await tv.goto("/ar/screen");
-  await tv.getByLabel("رمز الشاشة").fill(code);
+  const field = tv.getByLabel("رمز الشاشة");
+  await expect(field).toHaveAttribute("inputmode", "numeric");
+  expect(code).toMatch(/^[0-9]{10}$/);
+  await field.fill(code.replace(/[0-9]/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)]));
   await tv.getByRole("button", { name: "فتح" }).click();
   await expect(tv).toHaveURL(new RegExp(`/ar/screen/${code}$`));
   await expect(tv.getByTestId("tv-alive").locator("li")).toHaveCount(3, { timeout: 15_000 });

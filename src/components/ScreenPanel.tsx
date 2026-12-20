@@ -31,7 +31,7 @@ export function ScreenPanel({ data, act, ask }: { data: AdminState; act: Act; as
       <div className="space-y-3 text-center">
         <p className="text-sm text-muted">{t("panelHint")}</p>
         <p className="text-sm text-muted">{t("codeLabel")}</p>
-        <p dir="ltr" data-testid="screen-code" className="text-4xl font-black tracking-[0.2em] text-gold-soft">{code}</p>
+        <p dir="ltr" data-testid="screen-code" className="text-2xl font-black tracking-[0.12em] sm:text-4xl text-gold-soft">{code}</p>
         <div className="mx-auto aspect-square w-44 overflow-hidden rounded-2xl bg-white p-1">{url && <QRSvg text={url} />}</div>
         {url && <a href={url} target="_blank" rel="noreferrer" className="btn btn-ghost w-full">{t("openLink")}</a>}
         <div className="space-y-1" data-testid="screen-style">
