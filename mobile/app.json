@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "Laylat Mafia",
+    "slug": "laylat-mafia",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "bundleIdentifier": "io.github.ahmadthabet.laylatmafia",
+      "buildNumber": "1",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "io.github.ahmadthabet.laylatmafia",
+      "versionCode": 1,
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Scan a Laylat Mafia game QR code. امسح رمز الانضمام إلى ليلة المافيا.",
+          "recordAudioAndroid": false
+        }
+      ]
+    ]
+  }
+}

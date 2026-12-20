@@ -1,0 +1,155 @@
+name: Native mobile
+
+on:
+  pull_request:
+    branches: [main]
+    paths: [mobile/**, .github/workflows/mobile.yml]
+  push:
+    branches: [main]
+    paths: [mobile/**, .github/workflows/mobile.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Mobile typecheck and tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck && npm test
+
+  android:
+    name: Build standalone Android APK
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm ci --no-audit --no-fund
+      - run: npx expo prebuild --platform android --no-install
+      - name: Bundle JavaScript into a debug-signed release APK
+        working-directory: mobile/android
+        run: ./gradlew :app:assembleRelease --no-daemon
+      - name: Check and collect the package
+        run: |
+          set -euo pipefail
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          test -s "$apk"
+          apksigner=$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -type f -name apksigner | sort -V | tail -1)
+          "$apksigner" verify --verbose "$apk"
+          unzip -l "$apk" | awk '/assets\/index.android.bundle/ { found=1 } END { exit !found }'
+          version=$(node -p 'require("./package.json").version')
+          mkdir -p dist-release
+          cp "$apk" "dist-release/laylat-mafia-$version.apk"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: laylat-mafia-android
+          path: mobile/dist-release/*.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  ios:
+    name: Build unsigned iPhone IPA
+    needs: checks
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx expo prebuild --platform ios --no-install
+      - name: Install pods
+        working-directory: mobile/ios
+        run: pod install
+      - name: Compile and package an unsigned device build
+        run: |
+          set -euo pipefail
+          workspace=$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)
+          test -n "$workspace"
+          scheme=$(basename "$workspace" .xcworkspace)
+          xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/laylat-ios-build" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO build -quiet
+          app=$(find "$RUNNER_TEMP/laylat-ios-build/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' -print -quit)
+          test -n "$app"
+          test -s "$app/main.jsbundle"
+          "/usr/libexec/PlistBuddy" -c 'Print CFBundleIdentifier' "$app/Info.plist" | grep -Fx 'io.github.ahmadthabet.laylatmafia'
+          version=$(node -p 'require("./package.json").version')
+          mkdir -p "$RUNNER_TEMP/laylat-ipa/Payload" "$PWD/dist-release"
+          ditto "$app" "$RUNNER_TEMP/laylat-ipa/Payload/$(basename "$app")"
+          archive="$PWD/dist-release/laylat-mafia-$version-unsigned.ipa"
+          (cd "$RUNNER_TEMP/laylat-ipa" && zip -qry "$archive" Payload)
+          unzip -tq "$archive"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: laylat-mafia-ios
+          path: mobile/dist-release/*.ipa
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish the separate mobile release
+    needs: [android, ios]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: laylat-mafia-*
+          path: dist-mobile
+          merge-multiple: true
+      - name: Publish both artifacts and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(node -p 'require("./mobile/package.json").version')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="mobile-v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists. Existing assets are unchanged."
+            exit 0
+          fi
+          grep -Fx "# $tag" mobile/RELEASE.md
+          apk="laylat-mafia-$version.apk"
+          ipa="laylat-mafia-$version-unsigned.ipa"
+          (cd dist-mobile && test -s "$apk" && test -s "$ipa" && sha256sum "$apk" "$ipa" > SHA256SUMS.txt)
+          gh release create "$tag" --target "$GITHUB_SHA" --latest=false --title "$tag" --notes-file mobile/RELEASE.md \
+            "dist-mobile/$apk" "dist-mobile/$ipa" dist-mobile/SHA256SUMS.txt

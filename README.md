@@ -133,6 +133,10 @@ Open **TV screen** on the Storyteller phone. It shows a ten-digit screen code, a
 - **Privacy**: the screen page and its API (`GET /api/screen/CODE`) return a fixed whitelist of fields. A wrong code and an ended game give the same 404. No IP, email or phone is stored. The code expires with the 24h game cleanup. **New screen code** makes the old one stop working. Several screens can be open at once.
 - **Load**: polls use an ETag on a version counter (304 when nothing changed) and `s-maxage=2`, so the Vercel CDN absorbs most polls. A per-code limiter runs in memory as a best effort. No SSE, to stay on the free tier.
 
+## Mobile app
+
+The [Expo app](mobile/README.md) uses the same game server and has its own `mobile-v` releases. Android and iPhone signing differ; see the [install steps](mobile/SIGNING.md). TV mode stays in the browser.
+
 ## Tests and CI
 
 [GitHub Actions](.github/workflows/ci.yml) runs when a release branch is merged into `main` (and on pull requests into `main`): typecheck, unit and API tests, then the build and the full game scenarios in a real browser. Actions are free for this public repository.

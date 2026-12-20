@@ -1,0 +1,11 @@
+.expo/
+dist/
+/android/
+/ios/
+*.ipa
+*.apk
+*.aab
+*.jks
+*.keystore
+*.mobileprovision
+*.p12
