@@ -5,10 +5,12 @@ test("v0.24: TV scenes and sounds, style switch, and no night leak before the re
   const created = await (await request.post("/api/games", { data: { storytellerName: "Host", locale: "en" } })).json();
   const code = created.code as string;
   const st = created.storytellerToken as string;
-  for (const name of ["Ann", "Ben", "Cat"]) {
+  // Keep the no-death fixture below Mafia parity regardless of the dealt roles.
+  for (const name of ["Ann", "Ben", "Cat", "Dan", "Eve", "Fay"]) {
     await request.post(`/api/games/${code}/join`, { data: { name, locale: "en" } });
   }
   const admin = { headers: { Authorization: `Bearer ${st}` } };
+  expect((await request.put(`/api/games/${code}/setup`, { ...admin, data: { mafiaCount: 1, boss: true, silent: false, specialMafia: false, cards: { detective: true, doctor: true, sniper: false, bomber: false } } })).status()).toBe(200);
   expect((await request.post(`/api/games/${code}/admin/start`, { ...admin, data: {} })).status()).toBe(200);
 
   // Storyteller page: the style switch lives in the TV screen panel.
@@ -30,7 +32,7 @@ test("v0.24: TV scenes and sounds, style switch, and no night leak before the re
   const tvCtx = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
   const tv = await tvCtx.newPage();
   await tv.goto(`/en/screen/${screenCode}`);
-  await expect(tv.getByTestId("tv-alive").locator("li")).toHaveCount(3, { timeout: 15_000 });
+  await expect(tv.getByTestId("tv-alive").locator("li")).toHaveCount(6, { timeout: 15_000 });
 
   // Sound starts locked behind one tap, then mute and volume appear.
   const gate = tv.getByTestId("tv-sound-gate");
@@ -92,6 +94,7 @@ test("v0.24: TV scenes and sounds, style switch, and no night leak before the re
   // Reveal: dawn, then the heartbeat, then the result overlay (nobody died -> calm text).
   expect((await request.post(`/api/games/${code}/night/reveal`, { ...admin, data: {} })).status()).toBe(200);
   await expect(tv.getByTestId("tv-scene-dawn")).toBeVisible({ timeout: 20_000 });
+  await expect(tv.getByTestId("tv-scene-heartbeat")).toBeVisible({ timeout: 10_000 });
   await expect(tv.getByTestId("tv-result")).toBeVisible({ timeout: 30_000 });
   await expect(tv.getByTestId("tv-result")).toContainText("Nobody died");
   await tv.screenshot({ path: "test-results/tv-v024-result.png" });
