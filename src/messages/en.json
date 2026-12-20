@@ -756,6 +756,13 @@
     "githubNote": "Full notes on GitHub",
     "items": [
       {
+        "version": "0.24.1",
+        "date": "20 Dec 2026",
+        "title": "Party rehearsal hotfix",
+        "summary": "Adds an isolated party rehearsal checklist and expands regression coverage for reconnects, repeat actions, TV visibility, and small phones. Game rules are unchanged.",
+        "points": []
+      },
+      {
         "version": "0.24.0",
         "date": "8 Dec 2026",
         "title": "TV scenes and sounds",

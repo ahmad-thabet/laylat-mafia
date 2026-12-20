@@ -49,7 +49,7 @@ export function StorytellerView({ code, token, onInvalid }: { code: string; toke
       <div className="space-y-3 py-6" aria-busy="true" aria-label={tc("loading")}>
         <div className="skeleton h-24" />
         <div className="skeleton h-48" />
-        {error && <OfflineBanner />}
+        <OfflineBanner failed={Boolean(error)} />
       </div>
     );
   }
@@ -58,7 +58,7 @@ export function StorytellerView({ code, token, onInvalid }: { code: string; toke
 
   return (
     <div className="space-y-5 py-3">
-      {error && <OfflineBanner />}
+      <OfflineBanner failed={Boolean(error)} />
       {actionError && (
         <p role="alert" className="rounded-xl bg-red-900/60 px-4 py-2 text-red-100">
           {actionError}
@@ -369,7 +369,7 @@ function Dashboard({ data, act, ask, remove }: { data: AdminState; act: Act; ask
             <h2 className="font-bold">
               <button type="button" aria-expanded={scriptOpen} onClick={() => setScriptOpen((o) => !o)} className="flex min-h-12 items-center gap-2 text-start font-bold">
                 <span>{t("script")}</span>
-                <span aria-hidden className="text-muted">{scriptOpen ? "▾" : "▸"}</span>
+                <span aria-hidden className="inline-block text-muted rtl:-scale-x-100">{scriptOpen ? "▾" : "▸"}</span>
               </button>
             </h2>
             <div className="flex items-center gap-3">

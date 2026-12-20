@@ -1,9 +1,27 @@
 "use client";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 
-export function OfflineBanner() {
+function subscribeOnline(onChange: () => void) {
+  window.addEventListener("online", onChange);
+  window.addEventListener("offline", onChange);
+  return () => {
+    window.removeEventListener("online", onChange);
+    window.removeEventListener("offline", onChange);
+  };
+}
+const readOnline = () => navigator.onLine;
+const readServerOnline = () => true;
+
+export function useBrowserOnline() {
+  return useSyncExternalStore(subscribeOnline, readOnline, readServerOnline);
+}
+
+export function OfflineBanner({ failed }: { failed: boolean }) {
   const t = useTranslations("common");
+  const online = useBrowserOnline();
+  // SWR suspends polling while the browser is offline, so it may never report a fetch error.
+  if (online && !failed) return null;
   return (
     <div role="status" className="rounded-xl bg-amber-900/70 px-4 py-2 text-center text-sm text-amber-100">
       {t("offline")}

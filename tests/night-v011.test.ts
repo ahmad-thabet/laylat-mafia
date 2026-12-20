@@ -225,6 +225,7 @@ describe("night log API", () => {
     const again = await commit(g);
     expect(again.status).toBe(409);
     expect((await again.json()).error.code).toBe("NIGHT_LOCKED");
+    expect(await admin(g)).toEqual(a);
   });
 
   it("kill resolves a death and undo restores the state", async () => {
@@ -248,6 +249,7 @@ describe("night log API", () => {
     expect(a.players.find((p: { id: string }) => p.id === c.snip.id).shotsLeft).toBe(2);
     expect(a.night.slots.every((s: { logged: boolean }) => s.logged)).toBe(true);
     expect((await undo(g)).status).toBe(409);
+    expect(await admin(g)).toEqual(a);
   });
 
   it("undo is locked once the day starts, and the next night is numbered 2", async () => {

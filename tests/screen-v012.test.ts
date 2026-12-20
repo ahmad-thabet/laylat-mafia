@@ -199,10 +199,13 @@ describe("TV screen", () => {
   it("a win after the commit is hidden until the reveal, then the end screen shows winner and roles", async () => {
     const g = await game(5, { mafiaCount: 2, boss: true, silent: true, cards: { detective: false, doctor: false, sniper: false, bomber: false } });
     const c = await cast9(g);
+    const before = await (await screen(c.a.screenCode)).json();
     await log(g, "kill", c.boss.id, c.cits[0].id);
     await log(g, "silence", c.silent.id, null);
     expect((await commit(g)).status).toBe(200);
     let j = await (await screen(c.a.screenCode)).json();
+    expect(j).toEqual(before);
+    expect(j.result).toBeNull();
     expect(j.end).toBeNull();
     expect(j.alive).toHaveLength(5);
     expect((await reveal(g)).status).toBe(200);
