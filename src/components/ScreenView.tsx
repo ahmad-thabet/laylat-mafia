@@ -123,6 +123,7 @@ export function ScreenEntry() {
   const [code, setCode] = useState("");
   const [legacy, setLegacy] = useState(false);
   const valid = isValidScreenCode(code) && (legacy || code.length === SCREEN_CODE_LENGTH);
+  const inputModeLabel = t(legacy ? "useNumeric" : "useLegacy");
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 p-6">
       <h1 className="text-3xl font-black text-gold-soft">{t("enterTitle")}</h1>
@@ -147,8 +148,8 @@ export function ScreenEntry() {
           />
         </label>
         <button type="submit" className="btn btn-gold w-full" disabled={!valid}>{t("enterGo")}</button>
-        <button type="button" className="btn btn-ghost w-full" onClick={() => { setLegacy(!legacy); setCode(""); }}>
-          {t(legacy ? "useNumeric" : "useLegacy")}
+        <button type="button" className="btn btn-ghost w-full" aria-label={inputModeLabel} onClick={() => { setLegacy(!legacy); setCode(""); }}>
+          {inputModeLabel}
         </button>
       </form>
     </main>
