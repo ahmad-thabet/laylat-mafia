@@ -612,7 +612,7 @@
       },
       {
         "title": "12. The TV screen",
-        "text": "A big screen for the whole room: alive players, the night result and the final roles, now with short scenes and sounds (night, dawn, the reveal and the win). The storyteller picks a calm or an over-the-top style. Tap the screen once for sound; mute and volume sit in the corner. It shows no secrets. After a refresh the TV restores the current public view quietly. If sound is blocked, tap the sound prompt again.",
+        "text": "A big screen for the whole room: before the game starts it shows a QR code and the join code in large type, so players scan from across the room; both disappear when the round starts. Then alive players, the night result and the final roles, with short scenes and sounds (night, dawn, the reveal and the win). The storyteller picks a calm or an over-the-top style. Tap the screen once for sound; mute and volume sit in the corner. It shows no secrets. After a refresh the TV restores the current public view quietly. If sound is blocked, tap the sound prompt again.",
         "points": [
           "On the Storyteller phone open TV screen. Enter its ten-digit code or open the QR link. Older codes still work using the entry option for codes with letters.",
           "The screen lists the alive players and the round number. It refreshes by itself every few seconds.",
@@ -659,7 +659,11 @@
     "styleCalm": "Calm",
     "styleFun": "Over the top",
     "useLegacy": "Enter an older code with letters",
-    "useNumeric": "Enter a numbers-only code"
+    "useNumeric": "Enter a numbers-only code",
+    "joinTitle": "Scan to join",
+    "joinCodeLabel": "Join code",
+    "joinHint": "Open the camera and scan, or type the code on this site. Joining closes when the game starts.",
+    "joinQrLabel": "QR code to join the game"
   },
   "removal": {
     "title": "Remove {name} from the game?",
@@ -762,6 +766,13 @@
     "link": "📰 What's new",
     "githubNote": "Full notes on GitHub",
     "items": [
+      {
+        "version": "0.27.0",
+        "date": "2 Jan 2027",
+        "title": "Scan from the TV",
+        "summary": "Before the game starts the TV shows a QR code and the join code in large type, so players can scan from across the room instead of typing. Both disappear once the round starts.",
+        "points": []
+      },
       {
         "version": "0.26.0",
         "date": "2 Jan 2027",

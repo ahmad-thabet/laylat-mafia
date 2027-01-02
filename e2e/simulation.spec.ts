@@ -66,6 +66,8 @@ test("8 players on separate sessions play a full game: silence, sniper, bomber, 
   await tv.goto(`/en/screen/${screenCode}`);
   await expect(tv.getByTestId("tv-alive").locator("li")).toHaveCount(8, { timeout: 15_000 });
   await expect(tv.getByText("Round 1")).toBeVisible();
+  // v0.27: the join card is gone once the round starts.
+  await expect(tv.getByTestId("tv-join")).toHaveCount(0);
   // only names: no role names or emoji on the TV before the end
   await expect(tv.locator("body")).not.toContainText(/Boss|Detective|Doctor|Sniper|👑|🕵️|🩺|🎯/);
 
@@ -168,7 +170,7 @@ test("8 players on separate sessions play a full game: silence, sniper, bomber, 
   await expect(tv.getByTestId("tv-result")).toHaveCount(0);
   await expect(tv.getByTestId("tv-end")).toHaveCount(0);
   const tvState = await (await tv.request.get(`/api/screen/${screenCode}`)).json();
-  expect(Object.keys(tvState).sort()).toEqual(["alive", "end", "phase", "result", "round", "status", "style"]);
+  expect(Object.keys(tvState).sort()).toEqual(["alive", "end", "joinCode", "phase", "result", "round", "status", "style"]);
   expect(tvState.result).toBeNull();
   expect(tvState.end).toBeNull();
   for (const row of tvState.alive) expect(Object.keys(row).sort()).toEqual(["name", "verified"]);

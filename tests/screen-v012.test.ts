@@ -82,7 +82,7 @@ const reveal = (g: G) => call(revealPost as Handler, g.code, { method: "POST", t
 // `"night":` catches a leaked night object key; the public `"phase":"night"` value (announced out loud by the storyteller) does not match it.
 const FORBIDDEN = /"role"|"night":|slots|isMafia|saved|detective|protect|targetId|duty|storytellerToken|"team"|silenceTarget/;
 // v0.24: the whole screen payload is a fixed whitelist. `phase` and `style` are public (the storyteller announces the phase and picks the style).
-const SCREEN_KEYS = ["alive", "end", "phase", "result", "round", "status", "style"];
+const SCREEN_KEYS = ["alive", "end", "joinCode", "phase", "result", "round", "status", "style"];
 
 async function fullLog(g: G, c: Awaited<ReturnType<typeof cast9>>, over: Record<string, string | null> = {}) {
   const t = (k: string, d: string | null) => (k in over ? over[k] : d);
@@ -120,11 +120,29 @@ describe("TV screen", () => {
     expect(r.status).toBe(200);
     const j = await r.json();
     expect(j.status).toBe("lobby");
+    // v0.27: the join code is public (the Storyteller lobby prints it) and is what the TV QR points at.
+    expect(j.joinCode).toBe(c.code);
+    expect(j.joinCode).not.toBe(code);
     expect(j.alive).toEqual([{ name: "Zed", verified: false }]);
     expect(j.phase).toBe("lobby");
     expect(j.style).toBe("calm");
     expect(Object.keys(j).sort()).toEqual(SCREEN_KEYS);
     expect(JSON.stringify(j)).not.toMatch(FORBIDDEN);
+  });
+
+  it("v0.27: the join code reaches the screen in the lobby so the TV can show a scannable code", async () => {
+    const c = await (await call(createRoute as Handler, "", { method: "POST", body: { storytellerName: "Host", locale: "en" } })).json();
+    await call(joinRoute as Handler, c.code, { method: "POST", body: { name: "Zed", locale: "en" } });
+    const code = (await (await call(adminGet as Handler, c.code, { token: c.storytellerToken })).json()).screenCode;
+    const lobby = await (await screen(code)).json();
+    expect(lobby).toMatchObject({ status: "lobby", joinCode: c.code });
+    // The join code is the game code, never the TV screen code.
+    expect(lobby.joinCode).not.toBe(code);
+    expect(lobby.joinCode).toMatch(/^[A-Z2-9]{4}$/);
+    // The TV shows it only while the lobby is open; the join route is what actually closes the door.
+    const late = await call(joinRoute as Handler, c.code, { method: "POST", body: { name: "Zed", locale: "en" } });
+    expect(late.status).toBe(409);
+    expect((await late.json()).error.code).toBe("NAME_TAKEN");
   });
 
   it("secrecy: pending entries, an uncommitted and an unrevealed result never reach the screen or players", async () => {

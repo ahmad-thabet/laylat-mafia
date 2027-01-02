@@ -124,6 +124,8 @@ export const roleDesc = (r: { descriptionEn: string; descriptionAr: string }, lo
 
 export interface ScreenState {
   status: "lobby" | "playing";
+  /** v0.27: the game code players type to join. Public (it is printed on the Storyteller lobby) and only usable while the lobby is open. */
+  joinCode: string;
   /** v0.24: drives the night/dawn scenes. Public information (the storyteller announces the phase out loud). */
   phase: "lobby" | "night" | "day" | "ended";
   /** v0.24: scene and sound style picked by the storyteller. */
