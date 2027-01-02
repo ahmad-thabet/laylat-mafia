@@ -16,7 +16,6 @@ import { POST as newRoundPost } from "@/app/api/games/[code]/admin/new-round/rou
 import { POST as restartPost } from "@/app/api/games/[code]/admin/restart/route";
 import { POST as endRoundPost } from "@/app/api/games/[code]/admin/end-round/route";
 import { POST as endGamePost } from "@/app/api/games/[code]/admin/end-game/route";
-import { GET as cronGet } from "@/app/api/cron/cleanup/route";
 import { getDb, schema } from "@/db";
 import { sql } from "drizzle-orm";
 

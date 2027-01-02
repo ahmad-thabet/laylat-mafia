@@ -1292,13 +1292,3 @@ export const rolesSchema = z.object({
   sniperShots: z.number().int().min(1).max(SNIPER_SHOTS_MAX).optional(),
 });
 export type RolesInput = z.infer<typeof rolesSchema>;
-
-export async function cleanupOldGames(hours = 24) {
-  const db = await getDb();
-  const cutoff = new Date(Date.now() - hours * 3600 * 1000);
-  const deleted = await db
-    .delete(games)
-    .where(sql`${games.lastActivityAt} < ${cutoff.toISOString()}::timestamptz`)
-    .returning({ id: games.id });
-  return deleted.length;
-}

@@ -20,7 +20,7 @@ async function compute(spec: ReportSpec) {
       try {
         reports.push(await gameReport(code));
       } catch (e) {
-        if (!(e instanceof ApiError && e.status === 404)) throw e; // games are deleted after 24h: skip missing ones
+        if (!(e instanceof ApiError && e.status === 404)) throw e; // the owner may have deleted the game: skip missing ones
       }
     }
     return {

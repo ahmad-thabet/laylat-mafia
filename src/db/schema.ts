@@ -90,7 +90,8 @@ export const profileTokens = pgTable(
 
 /**
  * Finished-round log per profile. Deliberately not tied to games/rounds so stats
- * survive the 24h game cleanup. Holds no other players' names.
+ * outlive the game row, so a player's history stays even if a game is deleted by hand.
+ * Holds no other players' names.
  */
 export const profileLogs = pgTable(
   "profile_logs",
