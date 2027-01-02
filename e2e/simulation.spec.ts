@@ -254,5 +254,5 @@ test("8 players on separate sessions play a full game: silence, sniper, bomber, 
   await expect(fresh.getByRole("alert")).toBeVisible();
   await fresh.getByPlaceholder("XXXX-XXXX-XXXX").fill(newCode);
   await fresh.getByRole("button", { name: "Restore", exact: true }).click();
-  await expect(fresh.getByText("History")).toBeVisible({ timeout: 10_000 });
+  await expect(fresh.getByRole("heading", { name: "History" })).toBeVisible({ timeout: 10_000 });
 });
