@@ -14,7 +14,6 @@ import { POST as newRoundPost } from "@/app/api/games/[code]/admin/new-round/rou
 import { POST as restartPost } from "@/app/api/games/[code]/admin/restart/route";
 import { POST as endRoundPost } from "@/app/api/games/[code]/admin/end-round/route";
 import { POST as endGamePost } from "@/app/api/games/[code]/admin/end-game/route";
-import { GET as cronGet } from "@/app/api/cron/cleanup/route";
 import { getDb, schema } from "@/db";
 import { sql } from "drizzle-orm";
 
@@ -238,14 +237,13 @@ describe("game lifecycle", () => {
     expect(locked.status).toBe(409);
   });
 
-  it("cleanup cron needs the secret and removes stale games", async () => {
+  it("keeps an idle game: nothing deletes it after a day", async () => {
     const g = await newGame(["A"]);
     const db = await getDb();
-    await db.update(schema.games).set({ lastActivityAt: sql`now() - interval '25 hours'` }).where(sql`${schema.games.code} = ${g.code}`);
-    const noAuth = await call(cronGet as unknown as Handler, "");
-    expect(noAuth.status).toBe(401);
-    const ok = await call(cronGet as unknown as Handler, "", { token: "test-secret" });
-    expect((await ok.json()).deleted).toBeGreaterThanOrEqual(1);
-    expect((await json(await call(publicRoute as Handler, g.code))).exists).toBe(false);
+    await db.update(schema.games).set({ lastActivityAt: sql`now() - interval '30 days'` }).where(sql`${schema.games.code} = ${g.code}`);
+    expect((await json(await call(publicRoute as Handler, g.code))).exists).toBe(true);
+    const adminRes = await call(adminGet as Handler, g.code, { token: g.st });
+    expect(adminRes.status).toBe(200);
+    expect((await json(adminRes)).game.code).toBe(g.code);
   });
 });

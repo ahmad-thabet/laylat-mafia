@@ -388,7 +388,7 @@
     "restore": "Restore",
     "restoring": "Restoring...",
     "privacyTitle": "What is stored",
-    "privacy": "Your name, avatar, and for each finished round: game code, role, team, whether you won and survived. Nobody else's name is stored with your results. Your profile is deleted after 365 days without use, or any time you delete it.",
+    "privacy": "Your name, avatar, and for each finished round: game code, role, team, whether you won and survived. Nobody else's name is stored with your results. Your profile and its history are kept until you delete them.",
     "delete": "Delete my profile and data",
     "confirmDelete": "Delete your profile, stats and history? This cannot be undone.",
     "joinSave": "Save my results to a profile",
@@ -618,7 +618,7 @@
           "The screen lists the alive players and the round number. It refreshes by itself every few seconds.",
           "After the Commit, press Show result: the TV shows who is out and who is silenced, as a full-screen message. It never shows saves, who the doctor protected or the detective answer.",
           "Roles stay hidden. When the game is won, the TV shows the winner and everyone's role.",
-          "New screen code makes the old code stop working. The screen code expires with the game."
+          "New screen code makes the old code stop working. The screen code keeps working until the Storyteller makes a new one."
         ]
       }
     ],
@@ -762,6 +762,13 @@
     "link": "📰 What's new",
     "githubNote": "Full notes on GitHub",
     "items": [
+      {
+        "version": "0.26.0",
+        "date": "2 Jan 2027",
+        "title": "Everything is kept",
+        "summary": "Games and player profiles are no longer deleted automatically. Finished and abandoned games, night logs, votes and profiles stay until the owner removes a game or a player deletes their profile.",
+        "points": []
+      },
       {
         "version": "0.25.0",
         "date": "20 Dec 2026",

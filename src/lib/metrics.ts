@@ -7,7 +7,7 @@
  * - Win rate = wins / games played. null when there are no games (never NaN or 0 by default).
  * - Two teams: mafia and citizens (Detective, Doctor, Sniper count as citizens).
  * - Low sample: fewer than LOW_SAMPLE games.
- * - Data limits: games and night logs are deleted after 24h, so the durable per-player log holds no night number
+ * - Data limits: the durable per-player log holds no night number
  *   and no Storyteller history. Average night of death and Storyteller count are therefore null (shown as a dash)
  *   unless the caller supplies the data.
  */

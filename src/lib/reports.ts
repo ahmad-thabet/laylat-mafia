@@ -7,7 +7,7 @@ import { verifiedPlayerIds } from "./profiles";
 
 const { profiles, profileLogs, games, players, rounds, roles, assignments, nightRounds, removals } = schema;
 
-/** Per-player report (v0.16). Reads the durable profile log, which survives the 24h game cleanup. */
+/** Per-player report (v0.16). Reads the durable profile log, which is independent of the games table. */
 export async function playerReport(id: string) {
   const db = await getDb();
   if (!z.string().uuid().safeParse(id).success) throw new ApiError(404, "NOT_FOUND", "Not found");
@@ -20,7 +20,7 @@ export async function playerReport(id: string) {
   };
 }
 
-/** Per-game report (v0.16). Only games still stored (games are deleted after 24h). */
+/** Per-game report (v0.16). Only games still stored: the owner can delete a game by hand. */
 export async function gameReport(code: string) {
   const db = await getDb();
   const [g] = await db.select().from(games).where(eq(games.code, code.toUpperCase())).limit(1);

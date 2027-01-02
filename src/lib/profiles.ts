@@ -12,7 +12,6 @@ type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 import { AVATARS } from "./avatars";
 import { validateEmoji } from "./emoji";
 export { AVATARS };
-export const PROFILE_RETENTION_DAYS = 365;
 
 export const profileNameSchema = z.string().trim().min(1).max(24);
 // v0.14: any single valid emoji, normalized; legacy stored values are never touched (validated only on edit).
@@ -113,7 +112,6 @@ export async function getProfile(req: Request) {
     profile: { id: profile.id, name: profile.name, avatar: profile.avatar, verified: profile.verified, createdAt: profile.createdAt },
     stats: computeStats(rows),
     history: rows.slice(0, 50).map(publicLog),
-    retentionDays: PROFILE_RETENTION_DAYS,
   };
 }
 
@@ -208,13 +206,6 @@ export async function logRound(tx: Tx, game: { id: string; code: string }, round
 
 export async function clearRoundLog(tx: Tx, gameId: string, roundNumber: number) {
   await tx.delete(profileLogs).where(and(eq(profileLogs.gameKey, gameId), eq(profileLogs.roundNumber, roundNumber)));
-}
-
-export async function cleanupOldProfiles(days = PROFILE_RETENTION_DAYS) {
-  const db = await getDb();
-  const cutoff = new Date(Date.now() - days * 86400 * 1000).toISOString();
-  const gone = await db.delete(profiles).where(sql`${profiles.lastSeenAt} < ${cutoff}::timestamptz`).returning({ id: profiles.id });
-  return gone.length;
 }
 
 // ---------- owner admin ----------
