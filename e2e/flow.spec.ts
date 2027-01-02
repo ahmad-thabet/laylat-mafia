@@ -119,7 +119,7 @@ test("profile is created on join, logs a won round, shows stats, restores by cod
   expect(code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
   await ann.getByRole("button", { name: "I saved it" }).click();
   await expect(ann.getByText("Win rate")).toBeVisible();
-  await expect(ann.getByText("History")).toBeVisible();
+  await expect(ann.getByRole("heading", { name: "History" })).toBeVisible();
   await expect(ann.getByText(/Round 1, game/)).toBeVisible();
   await ann.reload();
   await expect(ann.locator("p.font-mono")).toHaveCount(0);
