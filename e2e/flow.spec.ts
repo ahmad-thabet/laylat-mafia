@@ -312,6 +312,12 @@ test("v0.12: TV screen at 1920x1080 opens with the screen code and shows only na
   await expect(tv).toHaveURL(new RegExp(`/ar/screen/${code}$`));
   await expect(tv.getByTestId("tv-alive").locator("li")).toHaveCount(3, { timeout: 15_000 });
   await expect(tv.locator("html")).toHaveAttribute("dir", "rtl");
+  // v0.27: until the game starts the TV shows a QR and the join code, so people scan from across the room.
+  const joinCard = tv.getByTestId("tv-join");
+  await expect(joinCard).toBeVisible();
+  const gameCode = new URL(gameUrl).pathname.split("/").pop()!;
+  await expect(joinCard).toContainText(gameCode);
+  await expect(joinCard.locator("svg")).toHaveCount(1);
   // no horizontal overflow, long names stay inside their tiles
   const over = await tv.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
   expect(over).toBe(false);

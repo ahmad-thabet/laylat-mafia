@@ -586,6 +586,7 @@ export async function screenState(rawCode: string, req?: Request) {
   const base = {
     etag: `W/"${g.version}-${g.screenVersion}"`,
     status: g.status as "lobby" | "playing",
+    joinCode: g.code,
     phase: g.phase,
     style: (g.screenStyle === "fun" ? "fun" : "calm") as "calm" | "fun",
     round: g.currentRound,

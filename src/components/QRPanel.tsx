@@ -4,7 +4,7 @@ import QRCode from "qrcode";
 import { useLocale, useTranslations } from "next-intl";
 
 /** Renders the QR matrix as SVG rects (no innerHTML). */
-export function QRSvg({ text }: { text: string }) {
+export function QRSvg({ text, label = "QR code" }: { text: string; label?: string }) {
   const modules = useMemo(() => {
     const qr = QRCode.create(text, { errorCorrectionLevel: "M" });
     return { size: qr.modules.size, data: qr.modules.data as unknown as ArrayLike<number> };
@@ -17,7 +17,7 @@ export function QRSvg({ text }: { text: string }) {
   }
   const total = modules.size + 4;
   return (
-    <svg viewBox={`0 0 ${total} ${total}`} className="h-full w-full" shapeRendering="crispEdges" role="img" aria-label="QR code">
+    <svg viewBox={`0 0 ${total} ${total}`} className="h-full w-full" shapeRendering="crispEdges" role="img" aria-label={label}>
       <rect width={total} height={total} fill="#fff" />
       <path d={cells.join("")} fill="#070b16" />
     </svg>

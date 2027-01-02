@@ -6,6 +6,7 @@ import type { ScreenState } from "@/lib/types";
 import { isValidScreenCode, normalizeScreenCode, SCREEN_CODE_LENGTH } from "@/lib/game-logic";
 import { pollFetch } from "@/lib/client";
 import { ConnectionStatus, VerifiedBadge } from "./common";
+import { QRSvg } from "./QRPanel";
 
 const POLL_MS = 3000;
 const OVERLAY_MS = 15000;
@@ -172,6 +173,12 @@ export function ScreenView({ code }: { code: string }) {
   const style = state?.style ?? "calm";
   const sounds = useTvSounds(style);
   const isReduced = useReducedMotion();
+  // v0.27: the join link for the QR. Built after mount so the origin is the real one.
+  const [joinUrl, setJoinUrl] = useState("");
+  useEffect(() => {
+    if (!state?.joinCode) return;
+    setJoinUrl(`${window.location.origin}/${locale}/g/${state.joinCode}`);
+  }, [locale, state?.joinCode]);
 
   // Scene state: "night" overlay, or the dawn -> heartbeat sequence before a result.
   const [nightKey, setNightKey] = useState<string | null>(null);
@@ -317,6 +324,24 @@ export function ScreenView({ code }: { code: string }) {
       ) : state.status === "lobby" ? (
         <div className="space-y-8">
           <h1 className="text-center text-6xl font-black text-gold-soft">{t("waiting")}</h1>
+          {/* v0.27: QR and join code stay up until the game starts, so people can scan from across the room. */}
+          <section
+            data-testid="tv-join"
+            aria-label={t("joinTitle")}
+            className="mx-auto flex w-full max-w-6xl flex-col items-center justify-center gap-8 rounded-3xl border border-gold/40 bg-panel/80 p-6 sm:flex-row sm:gap-16 sm:p-10"
+          >
+            <div className="aspect-square w-56 shrink-0 overflow-hidden rounded-2xl bg-white p-2 sm:w-80 lg:w-96">
+              {joinUrl ? <QRSvg text={joinUrl} label={t("joinQrLabel")} /> : null}
+            </div>
+            <div className="text-center sm:text-start">
+              <p className="text-3xl font-bold text-gold-soft">{t("joinTitle")}</p>
+              <p className="mt-4 text-2xl uppercase tracking-widest text-muted">{t("joinCodeLabel")}</p>
+              <p dir="ltr" className="text-8xl font-black tracking-[0.2em] text-gold-soft" style={{ unicodeBidi: "plaintext" }}>
+                {state.joinCode}
+              </p>
+              <p className="mt-4 max-w-md text-2xl text-muted">{t("joinHint")}</p>
+            </div>
+          </section>
           <h2 className="text-center text-3xl text-muted">{t("lobbyPlayers")}: {state.alive.length}</h2>
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-5" data-testid="tv-alive">
             {state.alive.map((p) => (<li key={p.name} dir="auto" className={tile}>{p.name}{p.verified && <> <VerifiedBadge className="h-[0.8em] w-[0.8em]" /></>}</li>))}

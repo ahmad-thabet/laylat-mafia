@@ -64,7 +64,7 @@ test("v0.24: TV scenes and sounds, style switch, and no night leak before the re
   await expect(mute).toHaveAttribute("aria-pressed", "false");
 
   // The screen API is a fixed whitelist: no roles, no night actions, before or after the commit.
-  const whitelist = ["alive", "end", "phase", "result", "round", "status", "style"];
+  const whitelist = ["alive", "end", "joinCode", "phase", "result", "round", "status", "style"];
   const screenJson = async () => (await (await tv.request.get(`/api/screen/${screenCode}`)).json()) as Record<string, unknown>;
   expect(Object.keys(await screenJson()).sort()).toEqual(whitelist);
   expect((await screenJson()).style).toBe("calm");
